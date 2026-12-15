@@ -17,13 +17,14 @@ The workspace resource.
 
 ### Optional
 
-- `license` (String) The license key for the workspace. Upload to activate a subscription plan. This value is write-only and will not be stored in Terraform state.
+- `license` (String) Write-only workspace license key. Terraform uploads new or changed keys without storing them in state. Omitting the key or setting it to an empty string preserves the installed license. After import or upgrade from a version without `license_fingerprint`, Terraform uploads the configured key once. Check that it is current before applying.
 - `logo` (String) The branding logo as a data URI (e.g. data:image/png;base64,...).
 - `title` (String) The workspace title.
 
 ### Read-Only
 
 - `id` (String) The ID of this resource.
+- `license_fingerprint` (String, Sensitive) SHA-256 fingerprint of the last license uploaded by this resource. It tracks configuration changes, not license changes made outside Terraform.
 - `name` (String) The workspace full name in workspaces/{id} format.
 - `subscription` (List of Object) The current subscription of the workspace. (see [below for nested schema](#nestedatt--subscription))
 

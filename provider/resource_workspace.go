@@ -2,6 +2,8 @@ package provider
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 
 	v1pb "buf.build/gen/go/bytebase/bytebase/protocolbuffers/go/v1"
 	"github.com/hashicorp/go-cty/cty"
@@ -18,6 +20,7 @@ func resourceWorkspace() *schema.Resource {
 		ReadContext:   resourceWorkspaceRead,
 		UpdateContext: resourceWorkspaceUpdate,
 		DeleteContext: resourceWorkspaceDelete,
+		CustomizeDiff: customizeWorkspaceDiff,
 		Importer: &schema.ResourceImporter{
 			StateContext: schema.ImportStatePassthroughContext,
 		},
@@ -43,7 +46,13 @@ func resourceWorkspace() *schema.Resource {
 				Type:        schema.TypeString,
 				Optional:    true,
 				WriteOnly:   true,
-				Description: "The license key for the workspace. Upload to activate a subscription plan. This value is write-only and will not be stored in Terraform state.",
+				Description: "Write-only workspace license key. Terraform uploads new or changed keys without storing them in state. Omitting the key or setting it to an empty string preserves the installed license. After import or upgrade from a version without `license_fingerprint`, Terraform uploads the configured key once. Check that it is current before applying.",
+			},
+			"license_fingerprint": {
+				Type:        schema.TypeString,
+				Computed:    true,
+				Sensitive:   true,
+				Description: "SHA-256 fingerprint of the last license uploaded by this resource. It tracks configuration changes, not license changes made outside Terraform.",
 			},
 			"subscription": {
 				Type:        schema.TypeList,
@@ -83,6 +92,36 @@ func resourceWorkspace() *schema.Resource {
 	}
 }
 
+func workspaceLicenseFingerprint(license string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(license)))
+}
+
+func customizeWorkspaceDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+	config := d.GetRawConfig()
+	if config.IsNull() {
+		return nil
+	}
+	// The write-only key itself is always null in both planned and prior state.
+	license := config.GetAttr("license")
+	if !license.IsKnown() {
+		if err := d.SetNewComputed("license_fingerprint"); err != nil {
+			return err
+		}
+	} else {
+		if license.IsNull() || license.AsString() == "" {
+			return nil
+		}
+		fingerprint := workspaceLicenseFingerprint(license.AsString())
+		if fingerprint == d.Get("license_fingerprint") {
+			return nil
+		}
+		if err := d.SetNew("license_fingerprint", fingerprint); err != nil {
+			return err
+		}
+	}
+	return d.SetNewComputed("subscription")
+}
+
 func resourceWorkspaceRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	c := m.(api.Client)
 
@@ -106,6 +145,21 @@ func resourceWorkspaceRead(ctx context.Context, d *schema.ResourceData, m interf
 
 func resourceWorkspaceUpdate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	c := m.(api.Client)
+
+	var license string
+	if d.HasChange("license_fingerprint") {
+		// Don't let the SDK persist the planned fingerprint if any write fails.
+		d.Partial(true)
+		value, diags := d.GetRawConfigAt(cty.GetAttrPath("license"))
+		if diags.HasError() {
+			return diags
+		}
+		if !value.IsKnown() || value.IsNull() || value.AsString() == "" ||
+			workspaceLicenseFingerprint(value.AsString()) != d.Get("license_fingerprint") {
+			return diag.Errorf("The workspace license changed after planning. Run terraform plan again.")
+		}
+		license = value.AsString()
+	}
 
 	workspaceName := c.GetWorkspaceName()
 	if d.Id() != "" {
@@ -146,18 +200,11 @@ func resourceWorkspaceUpdate(ctx context.Context, d *schema.ResourceData, m inte
 		}
 	}
 
-	// license is write-only, must read from raw config
-	licenseVal, licDiags := d.GetRawConfigAt(cty.GetAttrPath("license"))
-	if licDiags.HasError() {
-		return licDiags
-	}
-	if !licenseVal.IsNull() {
-		license := licenseVal.AsString()
-		if license != "" {
-			if _, err := c.UploadLicense(ctx, license); err != nil {
-				return diag.FromErr(err)
-			}
+	if license != "" {
+		if _, err := c.UploadLicense(ctx, license); err != nil {
+			return diag.FromErr(err)
 		}
+		d.Partial(false)
 	}
 
 	subscription, err := c.GetSubscription(ctx)
