@@ -404,6 +404,7 @@ func keyedIAMTerraform(t *testing.T) {
 }
 
 type keyedIAMTestCase struct {
+	ResourceAddress          string
 	ProtoV6ProviderFactories map[string]func() (tfprotov6.ProviderServer, error)
 	Steps                    []keyedIAMTestStep
 }
@@ -430,6 +431,9 @@ type keyedIAMConfigPlanChecks struct {
 // helpers, which both register the same global test flags.
 func keyedIAMRun(t *testing.T, testCase keyedIAMTestCase) {
 	t.Helper()
+	if testCase.ResourceAddress == "" {
+		testCase.ResourceAddress = keyedIAMAddress
+	}
 	dir := t.TempDir()
 	tf, err := tfexec.NewTerraform(dir, os.Getenv("TF_ACC_TERRAFORM_PATH"))
 	if err != nil {
@@ -501,13 +505,13 @@ provider "bytebase" {}
 				for _, check := range step.ConfigPlanChecks.PreApply {
 					var change *tfjson.Change
 					for _, resource := range plan.ResourceChanges {
-						if resource.Address == keyedIAMAddress {
+						if resource.Address == testCase.ResourceAddress {
 							change = resource.Change
 							break
 						}
 					}
 					if change == nil {
-						t.Fatalf("step %d: IAM resource missing from Terraform plan", index+1)
+						t.Fatalf("step %d: %s missing from Terraform plan", index+1, testCase.ResourceAddress)
 					}
 					if err := check(change); err != nil {
 						raw, _ := tf.ShowPlanFileRaw(ctx, "test.tfplan", tfexec.Reattach(reattach))
@@ -625,7 +629,7 @@ resource "bytebase_iam_policy" "test" {
 `, parentAttribute, bindings)
 }
 
-func keyedIAMFactories(client *keyedIAMTestClient, legacy bool) map[string]func() (tfprotov6.ProviderServer, error) {
+func keyedIAMFactories(client api.Client, legacy bool) map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){
 		"bytebase": func() (tfprotov6.ProviderServer, error) {
 			sdk := NewProvider()
