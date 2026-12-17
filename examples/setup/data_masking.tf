@@ -45,16 +45,7 @@ resource "bytebase_setting" "classification" {
 resource "bytebase_setting" "semantic_types" {
   name = "settings/SEMANTIC_TYPES"
 
-  semantic_types {
-    id    = "bb.default"
-    title = "Default"
-  }
-
-  semantic_types {
-    id    = "bb.default-partial"
-    title = "Default partial"
-  }
-
+  # Only define custom types. Bytebase provides bb.default and bb.default-partial.
   semantic_types {
     id    = "9c84e2a6-02e5-4031-89c5-13342b568f7b"
     title = "Full mask"
@@ -144,6 +135,8 @@ resource "bytebase_policy" "masking_exemption_policy" {
   }
 }
 
+# Demo only: replaces the five seeded workspace rules, including the tagged
+# column catch-all. Import and inspect the policy first (see README.md).
 resource "bytebase_policy" "global_masking_policy" {
   depends_on = [
     bytebase_instance.prod,
@@ -156,6 +149,15 @@ resource "bytebase_policy" "global_masking_policy" {
   inherit_from_parent = false
 
   global_masking_policy {
+    # More specific rules go first. The remaining rules use legacy semantic types.
+    rules {
+      condition = "resource.semantic_type == \"bb.email\""
+      id        = "mask-email"
+      title     = "Hash email addresses per query"
+      algorithm {
+        sha256_mask {}
+      }
+    }
     rules {
       condition     = "resource.environment_id in [\"test\"]"
       id            = "69df1d15-abe5-4bc9-be38-f2a4bef3f7e0"

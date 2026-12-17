@@ -21,10 +21,6 @@ resource "bytebase_database" "database" {
           name           = "emp_no"
           semantic_type  = "bb.default-partial"
           classification = "1-1"
-          labels = {
-            tenant = "example"
-            region = "asia"
-          }
         }
       }
     }

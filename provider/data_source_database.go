@@ -96,11 +96,6 @@ func dataSourceDatabase() *schema.Resource {
 													Type:     schema.TypeString,
 													Computed: true,
 												},
-												"classification": {
-													Type:        schema.TypeString,
-													Computed:    true,
-													Description: "The classification id",
-												},
 												"object_schema_json": {
 													Type:        schema.TypeString,
 													Computed:    true,
@@ -124,11 +119,6 @@ func dataSourceDatabase() *schema.Resource {
 																Type:        schema.TypeString,
 																Computed:    true,
 																Description: "The classification id",
-															},
-															"labels": {
-																Type:     schema.TypeMap,
-																Computed: true,
-																Elem:     &schema.Schema{Type: schema.TypeString},
 															},
 														},
 													},

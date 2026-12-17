@@ -3,7 +3,7 @@ terraform {
   required_version = ">= 1.11"
   required_providers {
     bytebase = {
-      version = "3.25.1"
+      version = "3.26.0"
       # For local development, please use "terraform.local/bytebase/bytebase" instead
       source = "registry.terraform.io/bytebase/bytebase"
     }
@@ -31,8 +31,8 @@ output "all_databases" {
 
 # Example: OpenSearch / document-DB nested masking via object_schema_json.
 # The JSON must match the v1.ObjectSchema proto shape.
-# Replace <uuid-from-ui> with real semantic type IDs from the Bytebase
-# UI at Settings -> Data Masking -> Semantic Types.
+# These built-in tags identify fields. Configure matching global masking
+# rules to mask their values (see ../data_masking).
 #
 # resource "bytebase_database" "opensearch_users" {
 #   name        = "instances/opensearch-cluster/databases/node-1"
@@ -48,12 +48,12 @@ output "all_databases" {
 #           type = "OBJECT"
 #           structKind = {
 #             properties = {
-#               email = { type = "STRING", semanticType = "<uuid-from-ui>" }
+#               email = { type = "STRING", semanticType = "bb.email" }
 #               contact = {
 #                 type = "OBJECT"
 #                 structKind = {
 #                   properties = {
-#                     phone = { type = "STRING", semanticType = "<uuid-from-ui>" }
+#                     phone = { type = "STRING", semanticType = "bb.phone" }
 #                   }
 #                 }
 #               }

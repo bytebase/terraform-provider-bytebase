@@ -162,6 +162,20 @@ func getMaskingExemptionPolicySchema(computed bool) *schema.Schema {
 }
 
 func getGlobalMaskingPolicySchema(computed bool) *schema.Schema {
+	action := &schema.Schema{
+		Type:        schema.TypeString,
+		Optional:    !computed,
+		Computed:    computed,
+		Description: "Legacy masking action, not a column tag. Use a custom type with a mask, bb.default or bb.default-partial. Set either semantic_type or algorithm, not both. Existing fallback rules can keep both unset.",
+	}
+	if !computed {
+		action.ValidateFunc = func(v any, _ string) ([]string, []error) {
+			if err := validateMaskingAction(v.(string)); err != nil {
+				return nil, []error{err}
+			}
+			return nil, nil
+		}
+	}
 	return &schema.Schema{
 		Computed: computed,
 		Optional: true,
@@ -190,12 +204,8 @@ func getGlobalMaskingPolicySchema(computed bool) *schema.Schema {
 								Optional:    true,
 								Description: "The title for the rule",
 							},
-							"semantic_type": {
-								Type:         schema.TypeString,
-								Required:     true,
-								ValidateFunc: validation.StringIsNotEmpty,
-								Description:  "The semantic type id",
-							},
+							"semantic_type": action,
+							"algorithm":     maskingAlgorithmSchema(computed, "Mask applied when the rule matches. Use exactly one mask. Mutually exclusive with semantic_type."),
 							"condition": {
 								Type:         schema.TypeString,
 								Required:     true,
@@ -310,10 +320,10 @@ func dataSourcePolicyRead(ctx context.Context, d *schema.ResourceData, m interfa
 	}
 
 	d.SetId(policy.Name)
-	return setPolicyMessage(d, policy)
+	return setPolicyMessage(d, policy, true)
 }
 
-func setPolicyMessage(d *schema.ResourceData, policy *v1pb.Policy) diag.Diagnostics {
+func setPolicyMessage(d *schema.ResourceData, policy *v1pb.Policy, dataSource bool) diag.Diagnostics {
 	if err := d.Set("name", policy.Name); err != nil {
 		return diag.Errorf("cannot set name for policy: %s", err.Error())
 	}
@@ -324,7 +334,7 @@ func setPolicyMessage(d *schema.ResourceData, policy *v1pb.Policy) diag.Diagnost
 		return diag.Errorf("cannot set enforce for policy: %s", err.Error())
 	}
 
-	key, payload, diags := flattenPolicyPayload(policy)
+	key, payload, diags := flattenPolicyPayload(policy, dataSource)
 	if diags != nil {
 		return diags
 	}
@@ -335,7 +345,7 @@ func setPolicyMessage(d *schema.ResourceData, policy *v1pb.Policy) diag.Diagnost
 	return nil
 }
 
-func flattenPolicyPayload(policy *v1pb.Policy) (string, interface{}, diag.Diagnostics) {
+func flattenPolicyPayload(policy *v1pb.Policy, dataSource bool) (string, interface{}, diag.Diagnostics) {
 	_, policyType, err := internal.GetPolicyParentAndType(policy.Name)
 	if err != nil {
 		return "", nil, diag.Errorf("cannot parse name for policy: %s", err.Error())
@@ -351,7 +361,7 @@ func flattenPolicyPayload(policy *v1pb.Policy) (string, interface{}, diag.Diagno
 		}
 	case v1pb.PolicyType_MASKING_RULE:
 		if p := policy.GetMaskingRulePolicy(); p != nil {
-			maskingPolicy, err := flattenGlobalMaskingPolicy(p)
+			maskingPolicy, err := flattenGlobalMaskingPolicy(p, dataSource)
 			if err != nil {
 				return "", nil, diag.FromErr(err)
 			}
@@ -403,7 +413,7 @@ func flattenQueryDataPolicy(p *v1pb.QueryDataPolicy) []interface{} {
 	return []interface{}{policy}
 }
 
-func flattenGlobalMaskingPolicy(p *v1pb.MaskingRulePolicy) ([]interface{}, error) {
+func flattenGlobalMaskingPolicy(p *v1pb.MaskingRulePolicy, dataSource bool) ([]interface{}, error) {
 	ruleList := []interface{}{}
 
 	for _, rule := range p.Rules {
@@ -412,7 +422,12 @@ func flattenGlobalMaskingPolicy(p *v1pb.MaskingRulePolicy) ([]interface{}, error
 		}
 		raw := map[string]interface{}{}
 		raw["id"] = rule.Id
-		raw["semantic_type"] = rule.SemanticType
+		raw["semantic_type"] = rule.SemanticType //nolint:staticcheck // Preserve legacy semantic type rules.
+		algorithm, err := flattenMaskingAlgorithm(rule.Algorithm, dataSource)
+		if err != nil {
+			return nil, errors.Wrapf(err, "masking rule %q", rule.Id)
+		}
+		raw["algorithm"] = algorithm
 		raw["condition"] = rule.Condition.Expression
 		raw["title"] = rule.Condition.Title
 

@@ -9,12 +9,19 @@ output "workspace_plan" {
   value = data.bytebase_workspace.current.subscription[0].plan
 }
 
-# Manage workspace settings including title, logo, and license.
+# Set TF_VAR_workspace_license only when Terraform should manage the license.
+variable "workspace_license" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+  default   = null
+}
+
 resource "bytebase_workspace" "main" {
   title = "My Workspace"
   # The branding logo as a data URI (e.g. data:image/png;base64,...).
   # logo = "data:image/png;base64,..."
 
-  # Upload a license key to activate a subscription plan.
-  # license = "your-license-key"
+  # A null value preserves the installed license.
+  license = var.workspace_license
 }

@@ -3,6 +3,7 @@ package provider
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
@@ -153,7 +154,16 @@ func TestAccSetting_SemanticTypes(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					internal.TestCheckResourceExists(resourceName),
 					resource.TestCheckResourceAttr(resourceName, "name", "settings/SEMANTIC_TYPES"),
+					resource.TestCheckTypeSetElemNestedAttrs(resourceName, "semantic_types.*", map[string]string{
+						"id": "token", "algorithm.0.sha256_mask.#": "1",
+					}),
 				),
+			},
+			{
+				Config: strings.Replace(testAccCheckSemanticTypesSettingWithAlgorithms(identifier),
+					"sha256_mask {}", "sha256_mask {}\nfull_mask { substitution = \"*\" }", 1),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("exactly one mask"),
 			},
 		},
 	})
@@ -518,6 +528,13 @@ resource "bytebase_setting" "%s" {
 				substitution = "*"
 				type         = "INNER"
 			}
+		}
+	}
+	semantic_types {
+		id    = "token"
+		title = "Token"
+		algorithm {
+			sha256_mask {}
 		}
 	}
 	semantic_types {

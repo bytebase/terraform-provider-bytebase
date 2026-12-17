@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
+	"github.com/pkg/errors"
 
 	v1pb "buf.build/gen/go/bytebase/bytebase/protocolbuffers/go/v1"
 
@@ -60,7 +61,7 @@ func getSemanticTypesSetting(computed bool) *schema.Schema {
 				"id": {
 					Type:        schema.TypeString,
 					Required:    true,
-					Description: "The semantic type unique uuid.",
+					Description: "Unique custom semantic type ID. Built-in IDs are reserved.",
 				},
 				"title": {
 					Type:        schema.TypeString,
@@ -73,124 +74,9 @@ func getSemanticTypesSetting(computed bool) *schema.Schema {
 					Optional:    true,
 					Description: "The semantic type description. Optional.",
 				},
-				"algorithm": {
-					Type:        schema.TypeList,
-					Computed:    computed,
-					Optional:    true,
-					MaxItems:    1,
-					MinItems:    0,
-					Description: "The semantic type algorithm. Required.",
-					Elem: &schema.Resource{
-						Schema: map[string]*schema.Schema{
-							"full_mask": {
-								Type:     schema.TypeList,
-								Computed: computed,
-								Optional: true,
-								MaxItems: 1,
-								MinItems: 1,
-								Elem: &schema.Resource{
-									Schema: map[string]*schema.Schema{
-										"substitution": {
-											Type:        schema.TypeString,
-											Required:    true,
-											Description: "Substitution is the string used to replace the original value, the max length of the string is 16 bytes.",
-										},
-									},
-								},
-							},
-							"range_mask": {
-								Type:     schema.TypeList,
-								Computed: computed,
-								Optional: true,
-								MaxItems: 1,
-								MinItems: 1,
-								Elem: &schema.Resource{
-									Schema: map[string]*schema.Schema{
-										"slices": {
-											Type:     schema.TypeList,
-											Computed: computed,
-											Optional: true,
-											MinItems: 1,
-											Elem: &schema.Resource{
-												Schema: map[string]*schema.Schema{
-													"start": {
-														Type:        schema.TypeInt,
-														Required:    true,
-														Description: "Start is the start index of the original value, start from 0 and should be less than stop.",
-													},
-													"end": {
-														Type:        schema.TypeInt,
-														Required:    true,
-														Description: "End is the stop index of the original value, should be less than the length of the original value.",
-													},
-													"substitution": {
-														Type:        schema.TypeString,
-														Required:    true,
-														Description: "Substitution is the string used to replace the OriginalValue[start:end).",
-													},
-												},
-											},
-										},
-									},
-								},
-							},
-							"md5_mask": {
-								Type:     schema.TypeList,
-								Computed: computed,
-								Optional: true,
-								MaxItems: 1,
-								MinItems: 1,
-								Elem: &schema.Resource{
-									Schema: map[string]*schema.Schema{
-										"salt": {
-											Type:        schema.TypeString,
-											Required:    true,
-											Description: "Salt is the salt value to generate a different hash that with the word alone.",
-										},
-									},
-								},
-							},
-							"inner_outer_mask": {
-								Type:     schema.TypeList,
-								Computed: computed,
-								Optional: true,
-								MaxItems: 1,
-								MinItems: 1,
-								Elem: &schema.Resource{
-									Schema: map[string]*schema.Schema{
-										"prefix_len": {
-											Type:        schema.TypeInt,
-											Required:    true,
-											Description: "The length of prefix.",
-										},
-										"suffix_len": {
-											Type:        schema.TypeInt,
-											Required:    true,
-											Description: "The length of suffix.",
-										},
-										"substitution": {
-											Type:        schema.TypeString,
-											Required:    true,
-											Description: "Substitution is the string used to replace the inner or outer substring.",
-										},
-										"type": {
-											Type:        schema.TypeString,
-											Required:    true,
-											Description: "INNER or OUTER.",
-											ValidateFunc: validation.StringInSlice([]string{
-												v1pb.Algorithm_InnerOuterMask_INNER.String(),
-												v1pb.Algorithm_InnerOuterMask_OUTER.String(),
-											}, false),
-										},
-									},
-								},
-							},
-						},
-					},
-				},
+				"algorithm": maskingAlgorithmSchema(computed, "Optional legacy fallback. Configure algorithms on global masking rules for new policies."),
 			},
 		},
-		Set: semanticTypeHash,
 	}
 }
 
@@ -627,8 +513,13 @@ func setSettingMessage(d *schema.ResourceData, setting *v1pb.Setting, computed b
 		}
 	}
 	if value := setting.GetValue().GetSemanticType(); value != nil {
-		settingVal := flattenSemanticTypesSetting(value)
-		if err := d.Set("semantic_types", schema.NewSet(semanticTypeHash, settingVal)); err != nil {
+		settingVal, err := flattenSemanticTypesSetting(value, computed)
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		// Use the SDK's structural set hash. Write validation must not merge
+		// distinct legacy types during refresh.
+		if err := d.Set("semantic_types", settingVal); err != nil {
 			return diag.Errorf("cannot set semantic_types: %s", err.Error())
 		}
 	}
@@ -832,7 +723,7 @@ func flattenClassificationSetting(setting *v1pb.DataClassificationSetting) []int
 	return []interface{}{raw}
 }
 
-func flattenSemanticTypesSetting(setting *v1pb.SemanticTypeSetting) []interface{} {
+func flattenSemanticTypesSetting(setting *v1pb.SemanticTypeSetting, dataSource bool) ([]interface{}, error) {
 	raw := []interface{}{}
 
 	for _, semanticType := range setting.Types {
@@ -841,72 +732,14 @@ func flattenSemanticTypesSetting(setting *v1pb.SemanticTypeSetting) []interface{
 		rawData["title"] = semanticType.Title
 		rawData["description"] = semanticType.Description
 
-		if v := semanticType.Algorithm; v != nil {
-			switch m := v.Mask.(type) {
-			case *v1pb.Algorithm_FullMask_:
-				fullMask := map[string]interface{}{
-					"substitution": m.FullMask.Substitution,
-				}
-				rawData["algorithm"] = []interface{}{
-					map[string]interface{}{
-						"full_mask": []interface{}{
-							fullMask,
-						},
-					},
-				}
-			case *v1pb.Algorithm_RangeMask_:
-				rangeMaskSlices := []interface{}{}
-				for _, s := range m.RangeMask.Slices {
-					rangeMaskSlice := map[string]interface{}{}
-					rangeMaskSlice["start"] = s.Start
-					rangeMaskSlice["end"] = s.End
-					rangeMaskSlice["substitution"] = s.Substitution
-					rangeMaskSlices = append(rangeMaskSlices, rangeMaskSlice)
-				}
-				rangeMask := map[string]interface{}{
-					"slices": rangeMaskSlices,
-				}
-				rawData["algorithm"] = []interface{}{
-					map[string]interface{}{
-						"range_mask": []interface{}{
-							rangeMask,
-						},
-					},
-				}
-			case *v1pb.Algorithm_Md5Mask:
-				md5Mask := map[string]interface{}{
-					"salt": m.Md5Mask.Salt,
-				}
-				rawData["algorithm"] = []interface{}{
-					map[string]interface{}{
-						"md5_mask": []interface{}{
-							md5Mask,
-						},
-					},
-				}
-			case *v1pb.Algorithm_InnerOuterMask_:
-				innerOuterMask := map[string]interface{}{
-					"prefix_len":   m.InnerOuterMask.PrefixLen,
-					"suffix_len":   m.InnerOuterMask.SuffixLen,
-					"substitution": m.InnerOuterMask.Substitution,
-					"type":         m.InnerOuterMask.Type.String(),
-				}
-				rawData["algorithm"] = []interface{}{
-					map[string]interface{}{
-						"inner_outer_mask": []interface{}{
-							innerOuterMask,
-						},
-					},
-				}
-			default:
-				// Unknown masking algorithm; leave algorithm unset.
-			}
+		algorithm, err := flattenMaskingAlgorithm(semanticType.Algorithm, dataSource)
+		if err != nil {
+			return nil, errors.Wrapf(err, "semantic type %q", semanticType.Id)
 		}
-
+		rawData["algorithm"] = algorithm
 		raw = append(raw, rawData)
 	}
-
-	return raw
+	return raw, nil
 }
 
 func levelHash(rawSchema interface{}) int {
@@ -917,12 +750,4 @@ func levelHash(rawSchema interface{}) int {
 func classificationHash(rawSchema interface{}) int {
 	classificationData := convertToV1Classification(rawSchema)
 	return internal.ToHash(classificationData)
-}
-
-func semanticTypeHash(rawSchema interface{}) int {
-	semanticType, err := convertToV1SemanticType(rawSchema)
-	if err != nil {
-		return 0
-	}
-	return internal.ToHash(semanticType)
 }

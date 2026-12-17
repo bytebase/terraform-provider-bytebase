@@ -2,7 +2,7 @@ terraform {
   required_version = ">= 1.11"
   required_providers {
     bytebase = {
-      version = "3.25.1"
+      version = "3.26.0"
       # For local development, please use "terraform.local/bytebase/bytebase" instead
       source = "registry.terraform.io/bytebase/bytebase"
     }
@@ -33,7 +33,8 @@ data "bytebase_policy" "global_masking_policy" {
 }
 
 output "global_masking_policy" {
-  value = data.bytebase_policy.global_masking_policy
+  value     = data.bytebase_policy.global_masking_policy
+  sensitive = true
 }
 
 resource "bytebase_policy" "review_rules" {

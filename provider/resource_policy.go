@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
+	"reflect"
 	"strings"
 	"time"
 
@@ -27,7 +29,7 @@ func resourcePolicy() *schema.Resource {
 		ReadContext:   resourcePolicyRead,
 		UpdateContext: resourcePolicyUpdate,
 		DeleteContext: resourcePolicyDelete,
-		CustomizeDiff: customizeReviewPolicyDiff,
+		CustomizeDiff: customizePolicyDiff,
 		Importer: &schema.ResourceImporter{
 			StateContext: func(_ context.Context, d *schema.ResourceData, _ interface{}) ([]*schema.ResourceData, error) {
 				parent, policyType, err := internal.GetPolicyParentAndType(d.Id())
@@ -120,7 +122,7 @@ func resourcePolicyRead(ctx context.Context, d *schema.ResourceData, m interface
 		return diag.FromErr(err)
 	}
 
-	return setPolicyMessage(d, policy)
+	return setPolicyMessage(d, policy, false)
 }
 
 func resourcePolicyDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -169,7 +171,7 @@ func resourcePolicyCreate(ctx context.Context, d *schema.ResourceData, m interfa
 		}
 		updateMasks = append(updateMasks, "masking_exemption_policy")
 	case v1pb.PolicyType_MASKING_RULE:
-		maskingRulePolicy, err := convertToMaskingRulePolicy(d)
+		maskingRulePolicy, err := expandMaskingRulePolicy(nil, d.Get("global_masking_policy"))
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -304,7 +306,7 @@ func resourcePolicyUpdate(ctx context.Context, d *schema.ResourceData, m interfa
 	}
 	if d.HasChange("global_masking_policy") {
 		updateMasks = append(updateMasks, "masking_rule_policy")
-		maskingRulePolicy, err := convertToMaskingRulePolicy(d)
+		maskingRulePolicy, err := expandMaskingRulePolicy(d.GetChange("global_masking_policy"))
 		if err != nil {
 			return diag.FromErr(err)
 		}
@@ -369,26 +371,100 @@ func resourcePolicyUpdate(ctx context.Context, d *schema.ResourceData, m interfa
 	return diags
 }
 
-func convertToMaskingRulePolicy(d *schema.ResourceData) (*v1pb.MaskingRulePolicy, error) {
-	rawList, ok := d.Get("global_masking_policy").([]interface{})
-	if !ok || len(rawList) != 1 {
-		return nil, errors.Errorf("invalid global_masking_policy")
+func maskingRules(value any) []any {
+	blocks, _ := value.([]any)
+	if len(blocks) != 1 {
+		return nil
 	}
+	block, _ := blocks[0].(map[string]any)
+	rules, _ := block["rules"].([]any)
+	return rules
+}
 
-	raw := rawList[0].(map[string]interface{})
-	ruleList, ok := raw["rules"].([]interface{})
-	if !ok {
-		return nil, errors.Errorf("invalid masking rules")
+// Allow fallback IDs to change only when resolving duplicates in an otherwise
+// identical ordered list. An ID-only repair cannot introduce a new fallback.
+func isDuplicateIDRepair(previous, next []any) bool {
+	if len(previous) != len(next) {
+		return false
+	}
+	counts := make(map[string]int)
+	for _, item := range previous {
+		counts[item.(map[string]any)["id"].(string)]++
+	}
+	renamed := false
+	for i, item := range previous {
+		old := item.(map[string]any)
+		rule := next[i].(map[string]any)
+		if old["id"] != rule["id"] {
+			if counts[old["id"].(string)] < 2 || counts[rule["id"].(string)] != 0 {
+				return false
+			}
+			old = maps.Clone(old)
+			old["id"] = rule["id"]
+			renamed = true
+		}
+		if !reflect.DeepEqual(old, rule) {
+			return false
+		}
+	}
+	return renamed
+}
+
+func expandMaskingRulePolicy(previous, value any) (*v1pb.MaskingRulePolicy, error) {
+	ruleList := maskingRules(value)
+	if ruleList == nil {
+		return nil, errors.New("invalid global_masking_policy")
+	}
+	// Older policies could repeat IDs. A later duplicate must not hide an
+	// earlier fallback or empty range when the other rules are renamed.
+	fallbacks := make(map[string]bool)
+	emptyRanges := make(map[string]bool)
+	previousRules := maskingRules(previous)
+	repair := isDuplicateIDRepair(previousRules, ruleList)
+	for _, item := range previousRules {
+		rule := item.(map[string]any)
+		id := rule["id"].(string)
+		algorithm, err := expandMaskingAlgorithm(rule["algorithm"])
+		if err != nil {
+			continue
+		}
+		if semanticType, _ := rule["semantic_type"].(string); semanticType == "" && algorithm == nil {
+			fallbacks[id] = true
+		}
+		if emptyRangeMask(algorithm) {
+			emptyRanges[id] = true
+		}
 	}
 
 	policy := &v1pb.MaskingRulePolicy{}
+	seen := map[string]bool{}
 
 	for _, rule := range ruleList {
 		rawRule := rule.(map[string]interface{})
+		id := rawRule["id"].(string)
+		if seen[id] {
+			return nil, errors.Errorf("duplicate masking rule id %q", id)
+		}
+		seen[id] = true
+		algorithm, err := expandMaskingAlgorithm(rawRule["algorithm"])
+		if err != nil {
+			return nil, errors.Wrapf(err, "masking rule %q", id)
+		}
+		semanticType, _ := rawRule["semantic_type"].(string)
+		if err := validateMaskingAction(semanticType); err != nil {
+			return nil, errors.Wrapf(err, "masking rule %q", id)
+		}
+		if (semanticType != "" && algorithm != nil) || (semanticType == "" && algorithm == nil && !fallbacks[id] && !repair) {
+			return nil, errors.Errorf("masking rule %q must set exactly one of semantic_type or algorithm", id)
+		}
+		if emptyRangeMask(algorithm) && !emptyRanges[id] {
+			return nil, errors.Errorf("masking rule %q: range_mask requires at least one slice", id)
+		}
 		title := rawRule["title"].(string)
 		policy.Rules = append(policy.Rules, &v1pb.MaskingRulePolicy_MaskingRule{
-			Id:           rawRule["id"].(string),
-			SemanticType: rawRule["semantic_type"].(string),
+			Id:           id,
+			SemanticType: semanticType,
+			Algorithm:    algorithm,
 			Condition: &expr.Expr{
 				Title:      title,
 				Expression: rawRule["condition"].(string),

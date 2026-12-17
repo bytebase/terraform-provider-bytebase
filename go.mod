@@ -3,8 +3,8 @@ module github.com/bytebase/terraform-provider-bytebase
 go 1.25.0
 
 require (
-	buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261119111834-2f967303c094.1
-	buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261119111834-2f967303c094.2
+	buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261211212115-fa9c356b5807.1
+	buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261211212115-fa9c356b5807.2
 	connectrpc.com/connect v1.21.0
 	github.com/hashicorp/go-cty v1.5.0
 	github.com/hashicorp/go-hclog v1.6.3

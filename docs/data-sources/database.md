@@ -55,7 +55,6 @@ Read-Only:
 
 Read-Only:
 
-- `classification` (String)
 - `columns` (Set of Object) (see [below for nested schema](#nestedobjatt--catalog--schemas--tables--columns))
 - `name` (String)
 - `object_schema_json` (String)
@@ -66,7 +65,6 @@ Read-Only:
 Read-Only:
 
 - `classification` (String)
-- `labels` (Map of String)
 - `name` (String)
 - `semantic_type` (String)
 

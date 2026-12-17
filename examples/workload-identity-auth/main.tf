@@ -1,9 +1,10 @@
+# Switching from terraform.local? See ../../migration/3.26.0.md before init.
 terraform {
   required_version = ">= 1.11"
   required_providers {
     bytebase = {
-      version = "3.25.1"
-      source  = "terraform.local/bytebase/bytebase"
+      source  = "bytebase/bytebase"
+      version = "3.26.0"
     }
   }
 }

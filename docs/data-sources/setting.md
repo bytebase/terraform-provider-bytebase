@@ -70,66 +70,77 @@ Required:
 
 Required:
 
-- `id` (String) The semantic type unique uuid.
+- `id` (String) Unique custom semantic type ID. Built-in IDs are reserved.
 - `title` (String) The semantic type title. Required.
 
 Optional:
 
-- `algorithm` (Block List, Max: 1) The semantic type algorithm. Required. (see [below for nested schema](#nestedblock--semantic_types--algorithm))
 - `description` (String) The semantic type description. Optional.
 
-<a id="nestedblock--semantic_types--algorithm"></a>
+Read-Only:
+
+- `algorithm` (List of Object) Optional legacy fallback. Configure algorithms on global masking rules for new policies. (see [below for nested schema](#nestedatt--semantic_types--algorithm))
+
+<a id="nestedatt--semantic_types--algorithm"></a>
 ### Nested Schema for `semantic_types.algorithm`
 
-Optional:
+Read-Only:
 
-- `full_mask` (Block List, Max: 1) (see [below for nested schema](#nestedblock--semantic_types--algorithm--full_mask))
-- `inner_outer_mask` (Block List, Max: 1) (see [below for nested schema](#nestedblock--semantic_types--algorithm--inner_outer_mask))
-- `md5_mask` (Block List, Max: 1) (see [below for nested schema](#nestedblock--semantic_types--algorithm--md5_mask))
-- `range_mask` (Block List, Max: 1) (see [below for nested schema](#nestedblock--semantic_types--algorithm--range_mask))
+- `full_mask` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--full_mask))
+- `inner_outer_mask` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--inner_outer_mask))
+- `md5_mask` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--md5_mask))
+- `range_mask` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--range_mask))
+- `sha256_mask` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--sha256_mask))
 
-<a id="nestedblock--semantic_types--algorithm--full_mask"></a>
+<a id="nestedobjatt--semantic_types--algorithm--full_mask"></a>
 ### Nested Schema for `semantic_types.algorithm.full_mask`
 
-Required:
+Read-Only:
 
-- `substitution` (String) Substitution is the string used to replace the original value, the max length of the string is 16 bytes.
+- `substitution` (String)
 
 
-<a id="nestedblock--semantic_types--algorithm--inner_outer_mask"></a>
+<a id="nestedobjatt--semantic_types--algorithm--inner_outer_mask"></a>
 ### Nested Schema for `semantic_types.algorithm.inner_outer_mask`
 
-Required:
+Read-Only:
 
-- `prefix_len` (Number) The length of prefix.
-- `substitution` (String) Substitution is the string used to replace the inner or outer substring.
-- `suffix_len` (Number) The length of suffix.
-- `type` (String) INNER or OUTER.
+- `prefix_len` (Number)
+- `substitution` (String)
+- `suffix_len` (Number)
+- `type` (String)
 
 
-<a id="nestedblock--semantic_types--algorithm--md5_mask"></a>
+<a id="nestedobjatt--semantic_types--algorithm--md5_mask"></a>
 ### Nested Schema for `semantic_types.algorithm.md5_mask`
 
-Required:
+Read-Only:
 
-- `salt` (String) Salt is the salt value to generate a different hash that with the word alone.
+- `salt` (String) Always empty. Data sources do not expose MD5 salts.
 
 
-<a id="nestedblock--semantic_types--algorithm--range_mask"></a>
+<a id="nestedobjatt--semantic_types--algorithm--range_mask"></a>
 ### Nested Schema for `semantic_types.algorithm.range_mask`
 
-Optional:
+Read-Only:
 
-- `slices` (Block List) (see [below for nested schema](#nestedblock--semantic_types--algorithm--range_mask--slices))
+- `slices` (List of Object) (see [below for nested schema](#nestedobjatt--semantic_types--algorithm--range_mask--slices))
 
-<a id="nestedblock--semantic_types--algorithm--range_mask--slices"></a>
+<a id="nestedobjatt--semantic_types--algorithm--range_mask--slices"></a>
 ### Nested Schema for `semantic_types.algorithm.range_mask.slices`
 
-Required:
+Read-Only:
 
-- `end` (Number) End is the stop index of the original value, should be less than the length of the original value.
-- `start` (Number) Start is the start index of the original value, start from 0 and should be less than stop.
-- `substitution` (String) Substitution is the string used to replace the OriginalValue[start:end).
+- `end` (Number)
+- `start` (Number)
+- `substitution` (String)
+
+
+
+<a id="nestedobjatt--semantic_types--algorithm--sha256_mask"></a>
+### Nested Schema for `semantic_types.algorithm.sha256_mask`
+
+Read-Only:
 
 
 
