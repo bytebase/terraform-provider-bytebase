@@ -1,9 +1,9 @@
 buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2 h1:NbnlmV26O7oZ1iM5tsCI+GEx+3ZSdrhvnKQ/eWSrLiY=
 buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2/go.mod h1:TCt1lluMFnctISJXvkIQ4x3ABrPuUKCWKyjKdkJNBpw=
-buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261119111834-2f967303c094.1 h1:/j61gawgXsZk89HLW6Q4mpJXQxP3gnPXPQCoNO/2Amo=
-buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261119111834-2f967303c094.1/go.mod h1:2J28P8J8Yw/gCarDLslBVx5AOsOfnAtYzjsXk5kxKCA=
-buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261119111834-2f967303c094.2 h1:EHJkRnpctkGc6bvd6S7F8z+xhYn3b2NEO1cZZ5Zc6Ek=
-buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261119111834-2f967303c094.2/go.mod h1:abPl09Nrc7838LyJ9t8PXZ/4nOAO+AZfwmE0cxYyjl8=
+buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261211212115-fa9c356b5807.1 h1:T9PNranFLeO7vkJ9nUUBYK947Tdn4eNHYZjNZp8PQOE=
+buf.build/gen/go/bytebase/bytebase/connectrpc/go v1.21.0-20261211212115-fa9c356b5807.1/go.mod h1:s43cgQJTTph9HTtBHZz2dKOZX7IW37C6d5I3VgoN9wo=
+buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261211212115-fa9c356b5807.2 h1:GH+sruZl35HD1IpHx5hrK3hgdYqdlXDw2CODNa2feFc=
+buf.build/gen/go/bytebase/bytebase/protocolbuffers/go v1.36.12-20261211212115-fa9c356b5807.2/go.mod h1:abPl09Nrc7838LyJ9t8PXZ/4nOAO+AZfwmE0cxYyjl8=
 connectrpc.com/connect v1.21.0 h1:LhqSJt7jHf5NJBo9Jq/t/9FjcYAideif0mg+qe2jCUs=
 connectrpc.com/connect v1.21.0/go.mod h1:A2ygJrukXwWy32vkCAAHNVguZrqZ+jeZ9rGRnGR4dN4=
 dario.cat/mergo v1.0.0 h1:AGCNq9Evsj31mOgNPcLyXc+4PNABt905YmuqPYYpBWk=

@@ -123,7 +123,7 @@ func validateReviewPolicyBlocks(policyType v1pb.PolicyType, hasBlock func(string
 	return nil
 }
 
-func customizeReviewPolicyDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
+func customizePolicyDiff(_ context.Context, d *schema.ResourceDiff, _ interface{}) error {
 	if !d.NewValueKnown("type") {
 		return nil
 	}
@@ -139,6 +139,9 @@ func customizeReviewPolicyDiff(_ context.Context, d *schema.ResourceDiff, _ inte
 		return err
 	}
 	field := reviewPolicyBlockName(policyType)
+	if policyType == v1pb.PolicyType_MASKING_RULE {
+		field = "global_masking_policy"
+	}
 	if field == "" || !d.NewValueKnown(field) {
 		return nil
 	}
@@ -146,6 +149,14 @@ func customizeReviewPolicyDiff(_ context.Context, d *schema.ResourceDiff, _ inte
 		return nil
 	}
 	switch policyType {
+	case v1pb.PolicyType_MASKING_RULE:
+		// Older servers accepted duplicate IDs. Only validate the ordered
+		// list when the provider will actually send a masking policy payload.
+		if d.Id() != "" && !d.HasChange(field) {
+			return nil
+		}
+		_, err := expandMaskingRulePolicy(d.GetChange(field))
+		return err
 	case v1pb.PolicyType_REVIEW_RULE:
 		_, err := expandReviewRulePolicy(d.Get(field))
 		return err

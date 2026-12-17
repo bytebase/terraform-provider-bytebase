@@ -2,7 +2,7 @@ terraform {
   required_version = ">= 1.11"
   required_providers {
     bytebase = {
-      version = "3.25.1"
+      version = "3.26.0"
       # For local development, please use "terraform.local/bytebase/bytebase" instead
       source = "registry.terraform.io/bytebase/bytebase"
     }
@@ -108,5 +108,6 @@ output "classification" {
 }
 
 output "semantic_types" {
-  value = data.bytebase_setting.semantic_types
+  value     = data.bytebase_setting.semantic_types
+  sensitive = true
 }

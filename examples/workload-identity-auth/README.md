@@ -12,6 +12,7 @@ unset BYTEBASE_SERVICE_ACCOUNT BYTEBASE_SERVICE_KEY
 export TF_VAR_bytebase_url="https://bytebase.example.com"
 export TF_VAR_workload_identity_email="atlantis@workload.bytebase.com"
 export TF_VAR_workload_identity_token_file="/secrets/nomad_bytebase.jwt"
+terraform init
 terraform plan
 ```
 

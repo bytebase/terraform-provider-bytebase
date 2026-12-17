@@ -88,6 +88,8 @@ func validateSettingShape(_ context.Context, d *schema.ResourceDiff, _ interface
 	mcpName := fmt.Sprintf("%s%s", internal.SettingNamePrefix, v1pb.Setting_MCP.String())
 	blockName := ""
 	switch nameValue.AsString() {
+	case "settings/SEMANTIC_TYPES":
+		return validateSemanticTypes(rawConfig.GetAttr("semantic_types"), d.GetRawState())
 	case "settings/EXPORT":
 		return validateExportSettingConfig(rawConfig)
 	case appIMName:
@@ -561,21 +563,6 @@ func convertToV1EnvironmentSetting(d *schema.ResourceData) (*v1pb.EnvironmentSet
 	return environmentSetting, nil
 }
 
-func getNumberValueFromSchema(rawSchema map[string]interface{}, field string) int32 {
-	raw, ok := rawSchema[field]
-	if !ok {
-		return 0
-	}
-	switch v := raw.(type) {
-	case int:
-		return int32(v)
-	case int32:
-		return v
-	default:
-		return 0
-	}
-}
-
 func convertToV1SemanticType(rawSchema interface{}) (*v1pb.SemanticTypeSetting_SemanticType, error) {
 	rawSemanticType := rawSchema.(map[string]interface{})
 	semanticType := &v1pb.SemanticTypeSetting_SemanticType{
@@ -586,69 +573,15 @@ func convertToV1SemanticType(rawSchema interface{}) (*v1pb.SemanticTypeSetting_S
 	if semanticType.Id == "" || semanticType.Title == "" {
 		return nil, errors.Errorf("semantic type id and title is required")
 	}
-
-	algorithmList, ok := rawSemanticType["algorithm"].([]interface{})
-	if !ok || len(algorithmList) != 1 {
-		return semanticType, nil
+	if err := validateCustomSemanticTypeID(semanticType.Id); err != nil {
+		return nil, err
 	}
 
-	rawAlgorithm := algorithmList[0].(map[string]interface{})
-	if fullMasks, ok := rawAlgorithm["full_mask"].([]interface{}); ok && len(fullMasks) == 1 {
-		fullMask := fullMasks[0].(map[string]interface{})
-		semanticType.Algorithm = &v1pb.Algorithm{
-			Mask: &v1pb.Algorithm_FullMask_{
-				FullMask: &v1pb.Algorithm_FullMask{
-					Substitution: fullMask["substitution"].(string),
-				},
-			},
-		}
-	} else if rangeMasks, ok := rawAlgorithm["range_mask"].([]interface{}); ok && len(rangeMasks) == 1 {
-		rawRangeMask := rangeMasks[0].(map[string]interface{})
-		rangeMask := &v1pb.Algorithm_RangeMask{}
-		for _, raw := range rawRangeMask["slices"].([]interface{}) {
-			rawSlice := raw.(map[string]interface{})
-			rangeMask.Slices = append(rangeMask.Slices, &v1pb.Algorithm_RangeMask_Slice{
-				Start:        getNumberValueFromSchema(rawSlice, "start"),
-				End:          getNumberValueFromSchema(rawSlice, "end"),
-				Substitution: rawSlice["substitution"].(string),
-			})
-		}
-		semanticType.Algorithm = &v1pb.Algorithm{
-			Mask: &v1pb.Algorithm_RangeMask_{
-				RangeMask: rangeMask,
-			},
-		}
-	} else if md5Masks, ok := rawAlgorithm["md5_mask"].([]interface{}); ok && len(md5Masks) == 1 {
-		md5Mask := md5Masks[0].(map[string]interface{})
-		semanticType.Algorithm = &v1pb.Algorithm{
-			Mask: &v1pb.Algorithm_Md5Mask{
-				Md5Mask: &v1pb.Algorithm_MD5Mask{
-					Salt: md5Mask["salt"].(string),
-				},
-			},
-		}
-	} else if innerOuterMasks, ok := rawAlgorithm["inner_outer_mask"].([]interface{}); ok && len(innerOuterMasks) == 1 {
-		innerOuterMask := innerOuterMasks[0].(map[string]interface{})
-		t := v1pb.Algorithm_InnerOuterMask_MaskType(
-			v1pb.Algorithm_InnerOuterMask_MaskType_value[innerOuterMask["type"].(string)],
-		)
-		if t == v1pb.Algorithm_InnerOuterMask_MASK_TYPE_UNSPECIFIED {
-			return nil, errors.Errorf("invalid inner_outer_mask type: %s", innerOuterMask["type"].(string))
-		}
-		semanticType.Algorithm = &v1pb.Algorithm{
-			Mask: &v1pb.Algorithm_InnerOuterMask_{
-				InnerOuterMask: &v1pb.Algorithm_InnerOuterMask{
-					PrefixLen:    getNumberValueFromSchema(innerOuterMask, "prefix_len"),
-					SuffixLen:    getNumberValueFromSchema(innerOuterMask, "suffix_len"),
-					Substitution: innerOuterMask["substitution"].(string),
-					Type: v1pb.Algorithm_InnerOuterMask_MaskType(
-						v1pb.Algorithm_InnerOuterMask_MaskType_value[innerOuterMask["type"].(string)],
-					),
-				},
-			},
-		}
+	algorithm, err := expandMaskingAlgorithm(rawSemanticType["algorithm"])
+	if err != nil {
+		return nil, errors.Wrapf(err, "semantic type %q", semanticType.Id)
 	}
-
+	semanticType.Algorithm = algorithm
 	return semanticType, nil
 }
 

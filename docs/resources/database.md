@@ -65,7 +65,6 @@ Required:
 
 Optional:
 
-- `classification` (String) The classification id
 - `columns` (Block Set) (see [below for nested schema](#nestedblock--catalog--schemas--tables--columns))
 - `object_schema_json` (String) JSON-encoded ObjectSchema for document-oriented databases (e.g. OpenSearch, Elasticsearch). Mutually exclusive with `columns` on the same table. The JSON must match the v1.ObjectSchema proto shape; see the Bytebase API docs.
 
@@ -79,7 +78,6 @@ Required:
 Optional:
 
 - `classification` (String) The classification id
-- `labels` (Map of String)
 - `semantic_type` (String) The semantic type id
 
 

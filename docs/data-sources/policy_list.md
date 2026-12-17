@@ -52,10 +52,75 @@ Read-Only:
 
 Read-Only:
 
+- `algorithm` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm))
 - `condition` (String)
 - `id` (String)
 - `semantic_type` (String)
 - `title` (String)
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm`
+
+Read-Only:
+
+- `full_mask` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--full_mask))
+- `inner_outer_mask` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--inner_outer_mask))
+- `md5_mask` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--md5_mask))
+- `range_mask` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--range_mask))
+- `sha256_mask` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--sha256_mask))
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--full_mask"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.full_mask`
+
+Read-Only:
+
+- `substitution` (String)
+
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--inner_outer_mask"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.inner_outer_mask`
+
+Read-Only:
+
+- `prefix_len` (Number)
+- `substitution` (String)
+- `suffix_len` (Number)
+- `type` (String)
+
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--md5_mask"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.md5_mask`
+
+Read-Only:
+
+- `salt` (String) Always empty. Data sources do not expose MD5 salts.
+
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--range_mask"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.range_mask`
+
+Read-Only:
+
+- `slices` (List of Object) (see [below for nested schema](#nestedobjatt--policies--global_masking_policy--rules--algorithm--range_mask--slices))
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--range_mask--slices"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.range_mask.slices`
+
+Read-Only:
+
+- `end` (Number)
+- `start` (Number)
+- `substitution` (String)
+
+
+
+<a id="nestedobjatt--policies--global_masking_policy--rules--algorithm--sha256_mask"></a>
+### Nested Schema for `policies.global_masking_policy.rules.algorithm.sha256_mask`
+
+Read-Only:
+
+
+
 
 
 

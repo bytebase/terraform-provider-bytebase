@@ -127,13 +127,6 @@ func resourceDatabase() *schema.Resource {
 													Required:     true,
 													ValidateFunc: validation.StringIsNotEmpty,
 												},
-												"classification": {
-													Type:        schema.TypeString,
-													Optional:    true,
-													Computed:    true,
-													Default:     nil,
-													Description: "The classification id",
-												},
 												"object_schema_json": {
 													Type:        schema.TypeString,
 													Optional:    true,
@@ -185,11 +178,6 @@ func resourceDatabase() *schema.Resource {
 																Optional:    true,
 																Computed:    true,
 																Description: "The classification id",
-															},
-															"labels": {
-																Type:     schema.TypeMap,
-																Optional: true,
-																Elem:     &schema.Schema{Type: schema.TypeString},
 															},
 														},
 													},
@@ -440,7 +428,6 @@ func flattenDatabaseCatalog(catalog *v1pb.DatabaseCatalog) []interface{} {
 		for _, table := range schemaCatalog.Tables {
 			rawTable := map[string]interface{}{}
 			rawTable["name"] = table.Name
-			rawTable["classification"] = table.Classification
 
 			columnList := []any{}
 			if cols := table.GetColumns(); cols != nil {
@@ -449,7 +436,6 @@ func flattenDatabaseCatalog(catalog *v1pb.DatabaseCatalog) []interface{} {
 					rawColumn["name"] = column.Name
 					rawColumn["semantic_type"] = column.SemanticType
 					rawColumn["classification"] = column.Classification
-					rawColumn["labels"] = column.Labels
 					columnList = append(columnList, rawColumn)
 				}
 			}
@@ -481,37 +467,17 @@ func flattenDatabaseCatalog(catalog *v1pb.DatabaseCatalog) []interface{} {
 
 func convertToV1ColumnCatalog(raw interface{}) *v1pb.ColumnCatalog {
 	rawColumn := raw.(map[string]interface{})
-	labels := map[string]string{}
-
-	// Handle labels field which can be either map[string]interface{} or map[string]string
-	if rawLabels, ok := rawColumn["labels"]; ok && rawLabels != nil {
-		switch v := rawLabels.(type) {
-		case map[string]string:
-			labels = v
-		case map[string]interface{}:
-			for key, val := range v {
-				if strVal, ok := val.(string); ok {
-					labels[key] = strVal
-				}
-			}
-		default:
-			// Unexpected labels type; leave labels empty.
-		}
-	}
-
 	return &v1pb.ColumnCatalog{
 		Name:           rawColumn["name"].(string),
 		SemanticType:   rawColumn["semantic_type"].(string),
 		Classification: rawColumn["classification"].(string),
-		Labels:         labels,
 	}
 }
 
 func convertToV1TableCatalog(raw any) (*v1pb.TableCatalog, error) {
 	rawTable := raw.(map[string]any)
 	table := &v1pb.TableCatalog{
-		Name:           rawTable["name"].(string),
-		Classification: rawTable["classification"].(string),
+		Name: rawTable["name"].(string),
 	}
 
 	columnList := []*v1pb.ColumnCatalog{}

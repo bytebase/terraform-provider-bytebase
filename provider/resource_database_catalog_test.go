@@ -4,7 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/go-cty/cty/msgpack"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov5"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"google.golang.org/protobuf/proto"
 
 	v1pb "buf.build/gen/go/bytebase/bytebase/protocolbuffers/go/v1"
 )
@@ -12,7 +15,6 @@ import (
 func TestConvertToV1TableCatalog_ObjectSchemaJSON(t *testing.T) {
 	raw := map[string]any{
 		"name":               "users_index",
-		"classification":     "",
 		"columns":            schema.NewSet(columnHash, nil),
 		"object_schema_json": `{"type":"OBJECT","structKind":{"properties":{"email":{"type":"STRING","semanticType":"abc"}}}}`,
 	}
@@ -36,11 +38,9 @@ func TestConvertToV1TableCatalog_ColumnsOnly_StillWorks(t *testing.T) {
 		"name":           "id",
 		"semantic_type":  "",
 		"classification": "",
-		"labels":         map[string]any{},
 	}
 	raw := map[string]any{
 		"name":               "users",
-		"classification":     "",
 		"columns":            schema.NewSet(columnHash, []any{col}),
 		"object_schema_json": "",
 	}
@@ -62,11 +62,9 @@ func TestConvertToV1TableCatalog_ColumnsOnly_StillWorks(t *testing.T) {
 func TestConvertToV1TableCatalog_BothSet_IsError(t *testing.T) {
 	col := map[string]any{
 		"name": "id", "semantic_type": "", "classification": "",
-		"labels": map[string]any{},
 	}
 	raw := map[string]any{
 		"name":               "mixed",
-		"classification":     "",
 		"columns":            schema.NewSet(columnHash, []any{col}),
 		"object_schema_json": `{"type":"OBJECT"}`,
 	}
@@ -82,7 +80,6 @@ func TestConvertToV1TableCatalog_NeitherSet_EmitsEmptyColumns(t *testing.T) {
 	// valid TableCatalog — pick the Columns variant with zero columns.
 	raw := map[string]any{
 		"name":               "empty",
-		"classification":     "",
 		"columns":            schema.NewSet(columnHash, nil),
 		"object_schema_json": "",
 	}
@@ -153,8 +150,9 @@ func TestFlattenDatabaseCatalog_ColumnsPathUnchanged(t *testing.T) {
 				Kind: &v1pb.TableCatalog_Columns_{
 					Columns: &v1pb.TableCatalog_Columns{
 						Columns: []*v1pb.ColumnCatalog{{
-							Name:         "email",
-							SemanticType: "email-mask",
+							Name:           "email",
+							Classification: "1-1",
+							SemanticType:   "email-mask",
 						}},
 					},
 				},
@@ -174,6 +172,72 @@ func TestFlattenDatabaseCatalog_ColumnsPathUnchanged(t *testing.T) {
 	cols := rawTable["columns"].(*schema.Set).List()
 	if len(cols) != 1 {
 		t.Fatalf("expected 1 column, got %d", len(cols))
+	}
+	if _, ok := rawTable["classification"]; ok {
+		t.Fatal("table classification was removed in Bytebase 3.26")
+	}
+	if _, ok := cols[0].(map[string]any)["labels"]; ok {
+		t.Fatal("column labels were removed in Bytebase 3.26")
+	}
+	for _, r := range []*schema.Resource{resourceDatabase(), dataSourceDatabase()} {
+		d := schema.TestResourceDataRaw(t, r.Schema, nil)
+		if err := d.Set("catalog", out); err != nil {
+			t.Fatal(err)
+		}
+		got, err := convertToV1DatabaseCatalog(d, "instances/x/databases/y")
+		if err != nil || !proto.Equal(got, catalog) {
+			t.Fatalf("catalog lost column metadata: %v, %v", got, err)
+		}
+	}
+}
+
+func TestDatabaseCatalogSchema(t *testing.T) {
+	for _, r := range []*schema.Resource{resourceDatabase(), dataSourceDatabase()} {
+		catalog := r.Schema["catalog"].Elem.(*schema.Resource).Schema
+		schemas := catalog["schemas"].Elem.(*schema.Resource).Schema
+		tables := schemas["tables"].Elem.(*schema.Resource).Schema
+		columns := tables["columns"].Elem.(*schema.Resource).Schema
+		if tables["classification"] != nil || columns["labels"] != nil {
+			t.Error("removed catalog fields are still exposed")
+		}
+		if columns["classification"] == nil || columns["semantic_type"] == nil || r.Schema["labels"] == nil {
+			t.Error("supported column attributes and database labels must remain available")
+		}
+	}
+}
+
+func TestDatabaseCatalogUpgradeFrom325(t *testing.T) {
+	// The SDK removes attributes absent from the new schema, including in nested sets.
+	p := NewProvider()
+	resp, err := p.GRPCProvider().UpgradeResourceState(t.Context(), &tfprotov5.UpgradeResourceStateRequest{
+		TypeName: "bytebase_database",
+		RawState: &tfprotov5.RawState{JSON: []byte(`{
+			"name":"instances/test/databases/app", "project":"projects/test",
+			"labels":{"env":"test"},
+			"catalog":[{"schemas":[{"name":"public","tables":[{
+				"name":"users","classification":"old",
+				"columns":[{"name":"email","labels":{"old":"label"},"classification":"1-1","semantic_type":"email"}]
+			}]}]}]
+		}`)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.UpgradedState == nil || len(resp.Diagnostics) != 0 {
+		t.Fatalf("state upgrade failed: %v", resp.Diagnostics)
+	}
+	state, err := msgpack.Unmarshal(resp.UpgradedState.MsgPack, schemaMapType(p.ResourcesMap["bytebase_database"].Schema))
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := state.GetAttr("catalog").AsValueSlice()[0].GetAttr("schemas").AsValueSlice()[0].GetAttr("tables").AsValueSlice()[0]
+	column := table.GetAttr("columns").AsValueSlice()[0]
+	if table.Type().HasAttribute("classification") || column.Type().HasAttribute("labels") {
+		t.Fatal("state retained removed catalog attributes")
+	}
+	if column.GetAttr("classification").AsString() != "1-1" || column.GetAttr("semantic_type").AsString() != "email" ||
+		state.GetAttr("labels").AsValueMap()["env"].AsString() != "test" {
+		t.Fatal("upgrade changed supported attributes")
 	}
 }
 

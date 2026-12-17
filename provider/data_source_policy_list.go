@@ -97,7 +97,7 @@ func dataSourcePolicyListRead(ctx context.Context, d *schema.ResourceData, m int
 		raw["inherit_from_parent"] = policy.InheritFromParent
 		raw["enforce"] = policy.Enforce
 
-		key, payload, diags := flattenPolicyPayload(policy)
+		key, payload, diags := flattenPolicyPayload(policy, true)
 		if diags != nil {
 			return diags
 		}

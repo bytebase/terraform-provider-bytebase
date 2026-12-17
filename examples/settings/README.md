@@ -4,10 +4,21 @@ This example configures AI and MCP and reads the workspace's approval, profile,
 classification, and semantic-type settings. Run the [setup example](../setup/)
 first to populate the settings being queried.
 
-Use Bytebase 3.25.0 and provider 3.25.1. The example uses the Terraform Registry
-provider once version 3.25.1 is published. For local development, follow the
+Use Bytebase 3.26.0 and provider 3.26.0. The example uses the Terraform Registry
+provider once version 3.26.0 is published. For local development, follow the
 [local development instructions](../README.md) and change the provider source to
 `terraform.local/bytebase/bytebase`.
+
+## Semantic types
+
+Before upgrading, [check custom IDs for collisions](../../migration/3.26.0.md#check-semantic-type-ids).
+Define only custom types in `settings/SEMANTIC_TYPES`. You can use built-in
+tags such as `bb.email` in a [masking rule's condition](../data_masking/),
+not as its masking action.
+The settings data source no longer returns MD5 salts. When managing a
+legacy MD5 mask, Terraform may mark the entire set of types sensitive.
+See [using public type IDs in outputs and `for_each`](../../migration/3.26.0.md#check-md5-salt-references)
+to keep the salt protected.
 
 ## AI
 
@@ -21,7 +32,7 @@ instead of referencing the omitted resource.
 
 The API key is sensitive but is stored in Terraform state; protect the state
 backend. The server redacts the key on reads, so the example outputs only
-non-secret AI fields. `version` is read-only in Bytebase 3.24.0.
+non-secret AI fields. `version` is read-only.
 
 Removing the AI resource preserves the server's configuration. To disable AI,
 set `enabled = false` and apply before removal.
