@@ -1,9 +1,5 @@
 # Workload identity authentication
 
-This example now uses the registry provider. If existing state refers to
-`terraform.local/bytebase/bytebase`, follow the [provider address migration](../../migration/3.26.0.md#switch-from-a-local-build)
-before upgrading.
-
 An administrator or service account must first create the Bytebase workload
 identity, configure its OIDC issuer, audience, and subject restrictions, and
 grant its IAM roles. The workload identity cannot grant its own initial access.

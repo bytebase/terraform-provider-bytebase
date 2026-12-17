@@ -13,7 +13,8 @@ provider once version 3.26.0 is published. For local development, follow the
 
 Before upgrading, [check custom IDs for collisions](../../migration/3.26.0.md#check-semantic-type-ids).
 Define only custom types in `settings/SEMANTIC_TYPES`. You can use built-in
-tags such as `bb.email` directly in a [masking rule](../data_masking/).
+tags such as `bb.email` in a [masking rule's condition](../data_masking/),
+not as its masking action.
 The settings data source no longer returns MD5 salts. When managing a
 legacy MD5 mask, Terraform may mark the entire set of types sensitive.
 See [using public type IDs in outputs and `for_each`](../../migration/3.26.0.md#check-md5-salt-references)

@@ -12,8 +12,9 @@ provider once version 3.26.0 is published. For local development, follow the
 ## Global masking
 
 See the [masking example](../data_masking/) to combine inline algorithms and
-existing semantic-type rules. Policy data sources no longer return MD5 salts.
-See the [upgrade guide](../../migration/3.26.0.md) if you read them in HCL.
+existing semantic-type rules. Policy data sources omit MD5 salts. See the
+[upgrade guide](../../migration/3.26.0.md#check-md5-salt-references) if you
+previously read salts from the settings data source.
 
 ## Standard Review
 

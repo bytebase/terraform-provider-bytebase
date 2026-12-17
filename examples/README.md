@@ -3,10 +3,7 @@
 These examples use Terraform 1.11 or later and Bytebase provider 3.26.0.
 Upgrading an existing configuration? See the [3.26.0 migration guide](../migration/3.26.0.md)
 before applying changes. For the move to keyed IAM `bindings`, see
-[3.25.1](../migration/3.25.1.md). If you previously used the approval or
-workload identity examples with a local provider build, [check the address
-in state](../migration/3.26.0.md#switch-from-a-local-build) before running
-`terraform init -upgrade`.
+[3.25.1](../migration/3.25.1.md).
 
 ## New in 3.26.0
 
