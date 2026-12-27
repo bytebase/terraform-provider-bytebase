@@ -160,7 +160,7 @@ Optional:
 - `allow_admin_data_source` (Boolean) Allow using the admin data source to query in the SQL editor. If true, users can select the admin data source or read-only data source. If false, when read-only data source is configured, users are forced to use the read-only data source; otherwise fallback to admin data source.
 - `disable_copy_data` (Boolean) Disable copying data in the SQL editor
 - `disable_export` (Boolean, Deprecated) Deprecated compatibility field. Always false; true is rejected.
-- `maximum_result_rows` (Number) The return rows limit. If the value <= 0, will be treated as no limit. The default value is -1.
+- `maximum_result_rows` (Number) The maximum number of rows a query returns. The default value 0 means no limit.
 
 Read-Only:
 

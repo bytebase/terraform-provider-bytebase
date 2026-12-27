@@ -232,10 +232,11 @@ func getDataQueryPolicySchema(computed bool) *schema.Schema {
 		Elem: &schema.Resource{
 			Schema: map[string]*schema.Schema{
 				"maximum_result_rows": {
-					Type:        schema.TypeInt,
-					Optional:    true,
-					Default:     -1,
-					Description: "The return rows limit. If the value <= 0, will be treated as no limit. The default value is -1.",
+					Type:         schema.TypeInt,
+					Optional:     true,
+					Default:      0,
+					ValidateFunc: validation.IntAtLeast(0),
+					Description:  "The maximum number of rows a query returns. The default value 0 means no limit.",
 				},
 				"disable_export": {
 					Type:       schema.TypeBool,

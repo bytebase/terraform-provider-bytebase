@@ -342,12 +342,12 @@ Optional:
 - `enforce_identity_domain` (Boolean) Only user and group from the domains can be created and login.
 - `external_url` (String) The URL user visits Bytebase. The external URL is used for: 1. Constructing the correct callback URL when configuring the VCS provider. The callback URL points to the frontend; 2. Creating the correct webhook endpoint when configuring the project GitOps workflow. The webhook endpoint points to the backend.
 - `inactive_session_timeout_in_seconds` (Number) The inactivity timeout for a session, in seconds. Zero disables the timeout. Requires the token duration control license feature.
-- `maximum_request_expiration_in_seconds` (Number) The max expiration duration in seconds for data access requests. If the value is less than or equal to 0, we will remove the setting. AKA no limit.
-- `maximum_role_expiration_in_seconds` (Number) The max expiration duration in seconds for request role. Deprecated: use just-in-time access request flows instead. If the value is less than or equal to 0, we will remove the setting. AKA no limit.
+- `maximum_request_expiration_in_seconds` (Number) The max expiration duration in seconds for data access requests. 0 means no limit.
+- `maximum_role_expiration_in_seconds` (Number) The max expiration duration in seconds for request role. Deprecated: use just-in-time access request flows instead. 0 means no limit.
 - `password_restriction` (Block List, Max: 1) Password restriction settings. (see [below for nested schema](#nestedblock--workspace_profile--password_restriction))
-- `query_timeout_in_seconds` (Number) The maximum time allowed for a query to run in SQL Editor, in seconds. No limit when the value <= 0.
+- `query_timeout_in_seconds` (Number) The maximum time allowed for a query to run in SQL Editor, in seconds. 0 means no limit.
 - `refresh_token_duration_in_seconds` (Number) The duration for refresh token in seconds. Default is 604800 (7 days). The duration should be at least 3600 (one hour).
-- `sql_result_size` (Number) The size limit in bytes for SQL query results. The default value is 100MB.
+- `sql_result_size` (Number) The size limit in bytes for SQL query results. 0 uses the default value, 100MB.
 - `watermark` (Boolean) Whether to display watermark on pages. Requires ENTERPRISE license.
 
 <a id="nestedblock--workspace_profile--announcement"></a>

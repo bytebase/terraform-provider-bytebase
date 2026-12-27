@@ -119,6 +119,25 @@ func TestQueryDataPolicyLegacyStateRefresh(t *testing.T) {
 	}
 }
 
+func TestQueryDataPolicyRowLimit(t *testing.T) {
+	omitted := queryDataPolicyConfig(0, nil)
+	delete(omitted["query_data_policy"].([]interface{})[0].(map[string]interface{}), "maximum_result_rows")
+	client := &queryDataPolicyClient{}
+	state := applyQueryDataPolicyConfig(t, queryDataPolicyConfig(100, nil), nil, client)
+	state = applyQueryDataPolicyConfig(t, omitted, state, client)
+	if got := client.policy.GetQueryDataPolicy().GetMaximumResultRows(); got != 0 {
+		t.Fatalf("omitted row limit was sent as %d, want 0", got)
+	}
+	for _, config := range []map[string]interface{}{omitted, queryDataPolicyConfig(0, nil)} {
+		if diff := reviewPolicyDiff(t, resourcePolicy(), config, state); diff != nil && !diff.Empty() {
+			t.Fatalf("no row limit has a diff: %v", diff)
+		}
+	}
+	if diags := resourcePolicy().Validate(terraform.NewResourceConfigRaw(queryDataPolicyConfig(-1, nil))); !diags.HasError() {
+		t.Fatal("negative row limit was accepted")
+	}
+}
+
 func TestQueryDataPolicyDownloadReadImportAndList(t *testing.T) {
 	client := &queryDataPolicyClient{policy: queryDataPolicyMessage(true)}
 	for name, r := range map[string]*schema.Resource{"resource": resourcePolicy(), "data_source": dataSourcePolicy()} {
