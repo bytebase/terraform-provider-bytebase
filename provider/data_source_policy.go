@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
@@ -234,8 +235,14 @@ func getDataQueryPolicySchema(computed bool) *schema.Schema {
 				"maximum_result_rows": {
 					Type:        schema.TypeInt,
 					Optional:    true,
-					Default:     -1,
-					Description: "The return rows limit. If the value <= 0, will be treated as no limit. The default value is -1.",
+					Default:     0,
+					Description: "The return rows limit. If the value <= 0, will be treated as no limit. The default value is 0.",
+					// Every value <= 0 means no limit, and the server may return any of them.
+					DiffSuppressFunc: func(_, oldValue, newValue string, _ *schema.ResourceData) bool {
+						oldRows, oldErr := strconv.Atoi(oldValue)
+						newRows, newErr := strconv.Atoi(newValue)
+						return oldErr == nil && newErr == nil && oldRows <= 0 && newRows <= 0
+					},
 				},
 				"disable_export": {
 					Type:       schema.TypeBool,

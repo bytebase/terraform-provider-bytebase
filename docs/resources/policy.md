@@ -155,7 +155,7 @@ Optional:
 - `disable_copy_data` (Boolean) Disable copying data in the SQL editor
 - `disable_download` (Boolean) Hide the Download destination in the SQL Editor. Workspace-level only. Does not restrict the Export API or configured storage destinations. Omit to preserve the server value.
 - `disable_export` (Boolean, Deprecated) Deprecated compatibility field. Always false; true is rejected.
-- `maximum_result_rows` (Number) The return rows limit. If the value <= 0, will be treated as no limit. The default value is -1.
+- `maximum_result_rows` (Number) The return rows limit. If the value <= 0, will be treated as no limit. The default value is 0.
 
 
 <a id="nestedblock--review_ai_policy"></a>

@@ -119,6 +119,50 @@ func TestQueryDataPolicyLegacyStateRefresh(t *testing.T) {
 	}
 }
 
+func TestQueryDataPolicyNoRowLimitHasNoDiff(t *testing.T) {
+	omitted := queryDataPolicyConfig(0, nil)
+	delete(omitted["query_data_policy"].([]interface{})[0].(map[string]interface{}), "maximum_result_rows")
+
+	client := &queryDataPolicyClient{}
+	applyQueryDataPolicyConfig(t, omitted, nil, client)
+	if got := client.patch.GetQueryDataPolicy().GetMaximumResultRows(); got != 0 {
+		t.Fatalf("omitted row limit was sent as %d, want 0", got)
+	}
+
+	for _, serverRows := range []int32{-1, 0} {
+		for name, config := range map[string]map[string]interface{}{
+			"omitted": omitted,
+			"0":       queryDataPolicyConfig(0, nil),
+			"-1":      queryDataPolicyConfig(-1, nil),
+		} {
+			t.Run(fmt.Sprintf("server %d, config %s", serverRows, name), func(t *testing.T) {
+				message := queryDataPolicyMessage(false)
+				message.GetQueryDataPolicy().MaximumResultRows = serverRows
+				client := &queryDataPolicyClient{policy: message}
+				r := resourcePolicy()
+				state, diags := r.RefreshWithoutUpgrade(context.Background(), &terraform.InstanceState{
+					ID:         message.Name,
+					Attributes: map[string]string{"parent": "workspaces/query-workspace", "type": "DATA_QUERY"},
+				}, client)
+				if diags.HasError() {
+					t.Fatal(diags)
+				}
+				if diff := reviewPolicyDiff(t, r, config, state); diff != nil && !diff.Empty() {
+					t.Fatalf("no row limit has a diff: %v", diff)
+				}
+				state = applyQueryDataPolicyConfig(t, queryDataPolicyConfig(100, nil), state, client)
+				if got := client.policy.GetQueryDataPolicy().GetMaximumResultRows(); got != 100 {
+					t.Fatalf("set row limit = %d, want 100", got)
+				}
+				applyQueryDataPolicyConfig(t, config, state, client)
+				if got := client.policy.GetQueryDataPolicy().GetMaximumResultRows(); got > 0 {
+					t.Fatalf("removed row limit = %d, want no limit", got)
+				}
+			})
+		}
+	}
+}
+
 func TestQueryDataPolicyDownloadReadImportAndList(t *testing.T) {
 	client := &queryDataPolicyClient{policy: queryDataPolicyMessage(true)}
 	for name, r := range map[string]*schema.Resource{"resource": resourcePolicy(), "data_source": dataSourcePolicy()} {
