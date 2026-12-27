@@ -138,3 +138,23 @@ func TestFlattenWorkspaceProfileSettingSeparatesRequestAndRoleExpiration(t *test
 		t.Fatalf("maximum_role_expiration_in_seconds = %#v, want 7200", profile["maximum_role_expiration_in_seconds"])
 	}
 }
+
+func TestWorkspaceProfileSettingRejectsNegativeLimits(t *testing.T) {
+	for _, field := range []string{
+		"inactive_session_timeout_in_seconds",
+		"maximum_request_expiration_in_seconds",
+		"maximum_role_expiration_in_seconds",
+		"query_timeout_in_seconds",
+		"sql_result_size",
+	} {
+		for value, wantError := range map[int]bool{-1: true, 0: false} {
+			config := terraform.NewResourceConfigRaw(map[string]interface{}{
+				"name":              "settings/WORKSPACE_PROFILE",
+				"workspace_profile": []interface{}{map[string]interface{}{field: value}},
+			})
+			if diags := resourceSetting().Validate(config); diags.HasError() != wantError {
+				t.Errorf("%s = %d: diagnostics = %v, want error %v", field, value, diags, wantError)
+			}
+		}
+	}
+}
