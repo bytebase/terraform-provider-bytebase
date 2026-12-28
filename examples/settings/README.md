@@ -38,7 +38,7 @@ Removing the AI resource preserves the server's configuration. To disable AI,
 set `enabled = false` and apply before removal.
 
 AI SQL review has a separate `ai.sql_review_enabled` switch. See the dedicated
-[AI review example](../ai_review/) for the licensed feature, including a SaaS
+[AI review example](../ai_review/) for the feature, including a SaaS
 toggle-only configuration. Enabling general AI here does not enable AI SQL
 review. Add the switch to the existing resource if it already manages
 `settings/AI`; do not manage the same setting in two resources.
@@ -56,9 +56,23 @@ The example sets `mcp.capability` to `READ_ONLY`. The other supported values are
 `DISABLED` and `READ_WRITE`. MCP sessions remain bounded by the connected user's
 permissions. Destroying the MCP resource disables MCP for the entire workspace.
 
+With provider and Bytebase 3.27.0 or later, MCP can be limited to some projects:
+
+```hcl
+mcp {
+  capability       = "READ_ONLY"
+  project_scope    = "SELECTED_PROJECTS"
+  allowed_projects = ["projects/sample-project"]
+}
+```
+
+Set `project_scope = "ALL_PROJECTS"` to remove the limit. Omitting
+`project_scope` keeps the limit already set on the server.
+
 ## Inactivity Timeout
 
 The [setup profile](../setup/main.tf) configures
-`inactive_session_timeout_in_seconds = 1800`. Zero disables the timeout. This
-requires the token duration control license feature. The settings example reads
+`inactive_session_timeout_in_seconds = 1800`. The shortest timeout is 900
+seconds (15 minutes), and 0 turns it off. Turning it on requires the token
+duration control license feature. The settings example reads
 the configured timeout without managing the profile a second time.

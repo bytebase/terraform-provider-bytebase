@@ -87,11 +87,11 @@ Optional:
 - `ssh_private_key` (String, Sensitive) SSH tunnel private key. Only available for MYSQL, TIDB, MARIADB, OCEANBASE, POSTGRES, REDIS with PASSWORD authentication.
 - `ssh_user` (String) SSH tunnel username. Only available for MYSQL, TIDB, MARIADB, OCEANBASE, POSTGRES, REDIS with PASSWORD authentication.
 - `ssl_ca` (String, Sensitive) The inline PEM CA certificate. Mutually exclusive with ssl_ca_path.
-- `ssl_ca_path` (String) Absolute filesystem path to the CA certificate on the Bytebase server. Mutually exclusive with ssl_ca.
+- `ssl_ca_path` (String) Absolute filesystem path to the CA certificate on the Bytebase server. Mutually exclusive with ssl_ca. Not available on Bytebase Cloud.
 - `ssl_cert` (String, Sensitive) The inline PEM client certificate. Mutually exclusive with ssl_cert_path.
-- `ssl_cert_path` (String) Absolute filesystem path to the client certificate on the Bytebase server. Mutually exclusive with ssl_cert.
+- `ssl_cert_path` (String) Absolute filesystem path to the client certificate on the Bytebase server. Mutually exclusive with ssl_cert. Not available on Bytebase Cloud.
 - `ssl_key` (String, Sensitive) The inline PEM client private key. Mutually exclusive with ssl_key_path.
-- `ssl_key_path` (String) Absolute filesystem path to the client private key on the Bytebase server. Mutually exclusive with ssl_key.
+- `ssl_key_path` (String) Absolute filesystem path to the client private key on the Bytebase server. Mutually exclusive with ssl_key. Not available on Bytebase Cloud.
 - `use_ssl` (Boolean) Enable SSL connection. Required to use SSL certificates.
 - `username` (String) The connection user name used by Bytebase to perform DDL and DML operations.
 - `verify_tls_certificate` (Boolean) Enable TLS certificate verification for SSL connections.

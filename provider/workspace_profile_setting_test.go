@@ -99,6 +99,122 @@ func TestWorkspaceProfileSettingInactiveSessionTimeoutUpdateMasks(t *testing.T) 
 	}
 }
 
+func TestWorkspaceProfileSettingAccessTokenDurationHasNoPerpetualDiff(t *testing.T) {
+	const attr = "workspace_profile.0.access_token_duration_in_seconds"
+	for _, tc := range []struct {
+		name     string
+		returned *durationpb.Duration
+	}{
+		{name: "server ignores the field"},
+		{name: "older server stores the field", returned: &durationpb.Duration{Seconds: 7200}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := map[string]interface{}{
+				"name":              "settings/WORKSPACE_PROFILE",
+				"workspace_profile": []interface{}{map[string]interface{}{"access_token_duration_in_seconds": 7200}},
+			}
+			client := &settingTestClient{response: workspaceProfileResponse(&v1pb.WorkspaceProfileSetting{AccessTokenDuration: tc.returned})}
+			state := applySettingTestConfig(t, raw, nil, client)
+			state, diags := resourceSetting().RefreshWithoutUpgrade(context.Background(), state, client)
+			if diags.HasError() {
+				t.Fatalf("refresh: %v", diags)
+			}
+			if got := state.Attributes[attr]; got != "7200" {
+				t.Fatalf("access token duration state = %q, want 7200", got)
+			}
+			if diff := settingTestDiff(t, raw, state); diff != nil && !diff.Empty() {
+				t.Fatalf("perpetual diff: %#v", diff.Attributes)
+			}
+		})
+	}
+}
+
+// profileSettingTestClient stores the profile it is sent and, like the server,
+// always returns a password restriction.
+type profileSettingTestClient struct {
+	settingTestClient
+}
+
+func (c *profileSettingTestClient) UpsertSetting(ctx context.Context, setting *v1pb.Setting, masks []string) (*v1pb.Setting, error) {
+	c.response = proto.CloneOf(setting)
+	c.response.GetValue().GetWorkspaceProfile().PasswordRestriction = &v1pb.WorkspaceProfileSetting_PasswordRestriction{MinLength: 8}
+	return c.settingTestClient.UpsertSetting(ctx, setting, masks)
+}
+
+// Terraform sends an omitted block as an empty list, which only a real plan and
+// apply reproduces.
+func TestAccWorkspaceProfileSettingUpdateWithoutPasswordRestriction(t *testing.T) {
+	client := &profileSettingTestClient{}
+	p := NewProvider()
+	p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
+		return client, nil
+	}
+	step := func(seconds int64) resource.TestStep {
+		return resource.TestStep{
+			Config: fmt.Sprintf(`
+resource "bytebase_setting" "profile" {
+  name = "settings/WORKSPACE_PROFILE"
+  workspace_profile {
+    query_timeout_in_seconds = %d
+  }
+}
+`, seconds),
+			Check: func(*terraform.State) error {
+				if got := client.patch.GetValue().GetWorkspaceProfile().GetQueryTimeout().GetSeconds(); got != seconds {
+					return errors.Errorf("query timeout sent = %d, want %d", got, seconds)
+				}
+				if slices.Contains(client.masks, "value.workspace_profile.password_restriction") {
+					return errors.Errorf("omitted password restriction sent: %v", client.masks)
+				}
+				return nil
+			},
+		}
+	}
+	resource.Test(t, resource.TestCase{
+		Providers: map[string]*schema.Provider{"bytebase": p},
+		Steps:     []resource.TestStep{step(60), step(120)},
+	})
+}
+
+func TestWorkspaceProfileSettingTaskRunLogRetention(t *testing.T) {
+	const mask = "value.workspace_profile.task_run_log_retention_days"
+	for _, days := range []int{30, 0} {
+		raw := map[string]interface{}{
+			"name":              "settings/WORKSPACE_PROFILE",
+			"workspace_profile": []interface{}{map[string]interface{}{"task_run_log_retention_days": days}},
+		}
+		client := &settingTestClient{response: workspaceProfileResponse(&v1pb.WorkspaceProfileSetting{TaskRunLogRetentionDays: int32(days)})}
+		state := applySettingTestConfig(t, raw, nil, client)
+		if got := client.patch.GetValue().GetWorkspaceProfile().GetTaskRunLogRetentionDays(); got != int32(days) {
+			t.Fatalf("retention patch = %d, want %d", got, days)
+		}
+		if !reflect.DeepEqual(client.masks, []string{mask}) {
+			t.Fatalf("masks = %v, want retention only", client.masks)
+		}
+		if diff := settingTestDiff(t, raw, state); diff != nil && !diff.Empty() {
+			t.Fatalf("retention %d: perpetual diff: %#v", days, diff.Attributes)
+		}
+
+		// Older servers reject the mask, so a reset sends it only when set.
+		if _, diags := resourceSetting().Apply(context.Background(), state, &terraform.InstanceDiff{Destroy: true}, client); diags.HasError() {
+			t.Fatalf("destroy: %v", diags)
+		}
+		if got := slices.Contains(client.masks, mask); got != (days != 0) {
+			t.Fatalf("retention %d: destroy masks = %v", days, client.masks)
+		}
+		if got := client.patch.GetValue().GetWorkspaceProfile().GetTaskRunLogRetentionDays(); got != 0 {
+			t.Fatalf("destroy retention = %d, want 0", got)
+		}
+	}
+}
+
+func workspaceProfileResponse(profile *v1pb.WorkspaceProfileSetting) *v1pb.Setting {
+	return &v1pb.Setting{
+		Name:  "settings/WORKSPACE_PROFILE",
+		Value: &v1pb.SettingValue{Value: &v1pb.SettingValue_WorkspaceProfile{WorkspaceProfile: profile}},
+	}
+}
+
 func TestWorkspaceProfileSettingDataSourceReadsInactiveSessionTimeout(t *testing.T) {
 	d := schema.TestResourceDataRaw(t, dataSourceSetting().Schema, map[string]interface{}{"name": "settings/WORKSPACE_PROFILE"})
 	client := &settingTestClient{response: &v1pb.Setting{
@@ -252,6 +368,18 @@ func TestFlattenWorkspaceProfileSettingSeparatesRequestAndRoleExpiration(t *test
 	}
 }
 
+func TestWorkspaceProfileSettingInactiveSessionTimeoutMinimum(t *testing.T) {
+	for value, wantError := range map[int]bool{0: false, 1: true, 899: true, 900: false} {
+		config := terraform.NewResourceConfigRaw(map[string]interface{}{
+			"name":              "settings/WORKSPACE_PROFILE",
+			"workspace_profile": []interface{}{map[string]interface{}{"inactive_session_timeout_in_seconds": value}},
+		})
+		if diags := resourceSetting().Validate(config); diags.HasError() != wantError {
+			t.Errorf("timeout %d: diagnostics = %v, want error %v", value, diags, wantError)
+		}
+	}
+}
+
 func TestWorkspaceProfileSettingRejectsNegativeLimits(t *testing.T) {
 	for _, field := range []string{
 		"inactive_session_timeout_in_seconds",
@@ -259,6 +387,7 @@ func TestWorkspaceProfileSettingRejectsNegativeLimits(t *testing.T) {
 		"maximum_role_expiration_in_seconds",
 		"query_timeout_in_seconds",
 		"sql_result_size",
+		"task_run_log_retention_days",
 	} {
 		for value, wantError := range map[int]bool{-1: true, 0: false} {
 			config := terraform.NewResourceConfigRaw(map[string]interface{}{

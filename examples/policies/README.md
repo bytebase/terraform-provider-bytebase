@@ -30,9 +30,9 @@ Standard-review policies support workspace and project parents only. Omit
 ## AI Review
 
 `REVIEW_AI` is a separate, optional natural-language policy, not a standard-rule
-selection. See the [AI review example](../ai_review/) for the licensed AI SQL
+selection. See the [AI review example](../ai_review/) for the AI SQL
 review toggle and optional workspace or project instructions. This example does
-not create an AI review policy or require that feature.
+not create an AI review policy or enable that feature.
 
 The policy-list data source now includes `REVIEW_AI` when configured on the
 server. Consumers of policy payloads should filter by `type` rather than assume

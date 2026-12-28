@@ -105,6 +105,9 @@ func validateSettingShape(_ context.Context, d *schema.ResourceDiff, _ interface
 	if block.IsNull() || !block.IsKnown() || block.LengthInt() == 0 {
 		return errors.Errorf("%s block is required when name is %s", blockName, nameValue.AsString())
 	}
+	if blockName == "mcp" {
+		return validateMCPSettingConfig(block.AsValueSlice()[0])
+	}
 	return nil
 }
 
@@ -198,12 +201,12 @@ func resourceSettingUpsert(ctx context.Context, d *schema.ResourceData, m interf
 		setting.Value = &v1pb.SettingValue{Value: &v1pb.SettingValue_Ai{Ai: aiSetting}}
 		updateMasks = masks
 	case v1pb.Setting_MCP:
-		mcpSetting, err := convertToV1MCPSetting(d)
+		mcpSetting, masks, err := convertToV1MCPSetting(d)
 		if err != nil {
 			return diag.FromErr(err)
 		}
 		setting.Value = &v1pb.SettingValue{Value: &v1pb.SettingValue_Mcp{Mcp: mcpSetting}}
-		updateMasks = []string{"value.mcp.capability"}
+		updateMasks = masks
 	case v1pb.Setting_EXPORT:
 		exportSetting, masks, err := convertToV1ExportSetting(d)
 		if err != nil {
@@ -360,10 +363,14 @@ func convertToV1WorkspaceProfileSetting(d *schema.ResourceData) (*v1pb.Workspace
 		updateMasks = append(updateMasks, "value.workspace_profile.refresh_token_duration")
 	}
 	if config := workspaceRawConfig.GetAttr("access_token_duration_in_seconds"); !config.IsNull() {
-		workspacePrfile.AccessTokenDuration = &durationpb.Duration{
+		workspacePrfile.AccessTokenDuration = &durationpb.Duration{ //nolint:staticcheck // Servers before 3.27.0 still use it.
 			Seconds: int64(raw["access_token_duration_in_seconds"].(int)),
 		}
 		updateMasks = append(updateMasks, "value.workspace_profile.access_token_duration")
+	}
+	if config := workspaceRawConfig.GetAttr("task_run_log_retention_days"); !config.IsNull() {
+		workspacePrfile.TaskRunLogRetentionDays = int32(raw["task_run_log_retention_days"].(int))
+		updateMasks = append(updateMasks, "value.workspace_profile.task_run_log_retention_days")
 	}
 	if config := workspaceRawConfig.GetAttr("inactive_session_timeout_in_seconds"); !config.IsNull() {
 		workspacePrfile.InactiveSessionTimeout = &durationpb.Duration{
@@ -371,7 +378,7 @@ func convertToV1WorkspaceProfileSetting(d *schema.ResourceData) (*v1pb.Workspace
 		}
 		updateMasks = append(updateMasks, "value.workspace_profile.inactive_session_timeout")
 	}
-	if config := workspaceRawConfig.GetAttr("password_restriction"); !config.IsNull() {
+	if config := workspaceRawConfig.GetAttr("password_restriction"); !config.IsNull() && config.LengthInt() > 0 {
 		if pwRestrictionList, ok := raw["password_restriction"].([]interface{}); ok && len(pwRestrictionList) > 0 {
 			pwRaw := pwRestrictionList[0].(map[string]interface{})
 			pwRestriction := &v1pb.WorkspaceProfileSetting_PasswordRestriction{}
@@ -674,6 +681,10 @@ func resourceSettingDelete(ctx context.Context, d *schema.ResourceData, m interf
 			"value.workspace_profile.refresh_token_duration",
 			"value.workspace_profile.access_token_duration",
 			"value.workspace_profile.inactive_session_timeout",
+		}
+		// Servers before 3.27.0 reject this mask and never report a retention.
+		if d.Get("workspace_profile.0.task_run_log_retention_days").(int) != 0 {
+			updateMasks = append(updateMasks, "value.workspace_profile.task_run_log_retention_days")
 		}
 	case v1pb.Setting_DATA_CLASSIFICATION:
 		setting.Value = &v1pb.SettingValue{

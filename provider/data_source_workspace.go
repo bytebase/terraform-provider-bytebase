@@ -38,7 +38,7 @@ func dataSourceWorkspace() *schema.Resource {
 						"plan": {
 							Type:        schema.TypeString,
 							Computed:    true,
-							Description: "The current plan. One of FREE, TEAM, ENTERPRISE.",
+							Description: "The current plan. One of FREE, TEAM, ENTERPRISE, CLOUD.",
 						},
 						"seats": {
 							Type:        schema.TypeInt,
