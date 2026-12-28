@@ -151,7 +151,7 @@ Read-Only:
 
 Optional:
 
-- `access_token_duration_in_seconds` (Number) The duration for access token in seconds. Default is 3600 (1 hour). The duration should be at least 60 (one minute).
+- `access_token_duration_in_seconds` (Number, Deprecated) The duration for access token in seconds. Bytebase 3.27.0 and later ignore it: access tokens always last 1 hour.
 - `announcement` (Block List, Max: 1) Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. (see [below for nested schema](#nestedblock--workspace_profile--announcement))
 - `database_change_mode` (String) The workspace database change mode, support EDITOR or PIPELINE. Default PIPELINE
 - `disallow_password_signin` (Boolean) Whether to disallow password signin (except workspace admins). Require ENTERPRISE subscription
@@ -160,13 +160,14 @@ Optional:
 - `enable_audit_log_stdout` (Boolean) Enable audit logging to stdout in structured JSON format. Requires TEAM or ENTERPRISE license.
 - `enforce_identity_domain` (Boolean) Only user and group from the domains can be created and login.
 - `external_url` (String) The URL user visits Bytebase. The external URL is used for: 1. Constructing the correct callback URL when configuring the VCS provider. The callback URL points to the frontend; 2. Creating the correct webhook endpoint when configuring the project GitOps workflow. The webhook endpoint points to the backend.
-- `inactive_session_timeout_in_seconds` (Number) The inactivity timeout for a session, in seconds. Zero disables the timeout. Requires the token duration control license feature.
+- `inactive_session_timeout_in_seconds` (Number) How long a browser session can be inactive before the user is signed out, in seconds. The shortest timeout is 900 (15 minutes). 0 turns it off. Turning it on requires the token duration control license feature.
 - `maximum_request_expiration_in_seconds` (Number) The max expiration duration in seconds for data access requests. 0 means no limit.
 - `maximum_role_expiration_in_seconds` (Number) The max expiration duration in seconds for request role. Deprecated: use just-in-time access request flows instead. 0 means no limit.
-- `password_restriction` (Block List, Max: 1) Password restriction settings. (see [below for nested schema](#nestedblock--workspace_profile--password_restriction))
+- `password_restriction` (Block List, Max: 1) Password restriction settings. They cannot be changed on Bytebase Cloud. (see [below for nested schema](#nestedblock--workspace_profile--password_restriction))
 - `query_timeout_in_seconds` (Number) The maximum time allowed for a query to run in SQL Editor, in seconds. 0 means no limit.
 - `refresh_token_duration_in_seconds` (Number) The duration for refresh token in seconds. Default is 604800 (7 days). The duration should be at least 3600 (one hour).
-- `sql_result_size` (Number) The size limit in bytes for SQL query results. 0 uses the default value, 100MB.
+- `sql_result_size` (Number) The size limit in bytes for SQL query results. 0 uses the default value, 100MB. It cannot be changed on Bytebase Cloud.
+- `task_run_log_retention_days` (Number) The number of days to keep the executed statements in the logs of finished task runs. Older ones are deleted permanently, including those logged before this was set. 0 keeps them forever. It cannot be changed on Bytebase Cloud. Requires Bytebase 3.27.0 or later.
 - `watermark` (Boolean) Whether to display watermark on pages. Requires ENTERPRISE license.
 
 <a id="nestedblock--workspace_profile--announcement"></a>
@@ -390,6 +391,8 @@ Read-Only:
 
 Read-Only:
 
+- `allowed_projects` (Set of String)
 - `capability` (String)
+- `project_scope` (String)
 
 

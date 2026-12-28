@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -251,7 +252,7 @@ func getWorkspaceProfileSetting(computed bool) *schema.Schema {
 					Optional:     true,
 					Computed:     true,
 					ValidateFunc: validation.IntAtLeast(0),
-					Description:  "The size limit in bytes for SQL query results. 0 uses the default value, 100MB.",
+					Description:  "The size limit in bytes for SQL query results. 0 uses the default value, 100MB. It cannot be changed on Bytebase Cloud.",
 				},
 				"query_timeout_in_seconds": {
 					Type:         schema.TypeInt,
@@ -272,21 +273,29 @@ func getWorkspaceProfileSetting(computed bool) *schema.Schema {
 					Optional:     true,
 					Computed:     true,
 					ValidateFunc: validation.IntAtLeast(60),
-					Description:  "The duration for access token in seconds. Default is 3600 (1 hour). The duration should be at least 60 (one minute).",
+					Deprecated:   "Remove this field. Access tokens always last 1 hour in Bytebase 3.27.0 and later, which ignore it.",
+					Description:  "The duration for access token in seconds. Bytebase 3.27.0 and later ignore it: access tokens always last 1 hour.",
+				},
+				"task_run_log_retention_days": {
+					Type:         schema.TypeInt,
+					Optional:     true,
+					Computed:     true,
+					ValidateFunc: validation.IntBetween(0, math.MaxInt32),
+					Description:  "The number of days to keep the executed statements in the logs of finished task runs. Older ones are deleted permanently, including those logged before this was set. 0 keeps them forever. It cannot be changed on Bytebase Cloud. Requires Bytebase 3.27.0 or later.",
 				},
 				"inactive_session_timeout_in_seconds": {
 					Type:         schema.TypeInt,
 					Optional:     true,
 					Computed:     true,
-					ValidateFunc: validation.IntAtLeast(0),
-					Description:  "The inactivity timeout for a session, in seconds. Zero disables the timeout. Requires the token duration control license feature.",
+					ValidateFunc: validation.Any(validation.IntInSlice([]int{0}), validation.IntAtLeast(900)),
+					Description:  "How long a browser session can be inactive before the user is signed out, in seconds. The shortest timeout is 900 (15 minutes). 0 turns it off. Turning it on requires the token duration control license feature.",
 				},
 				"password_restriction": {
 					Type:        schema.TypeList,
 					Optional:    true,
 					Computed:    true,
 					MaxItems:    1,
-					Description: "Password restriction settings.",
+					Description: "Password restriction settings. They cannot be changed on Bytebase Cloud.",
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
 							"min_length": {
@@ -507,6 +516,11 @@ func setSettingMessage(d *schema.ResourceData, setting *v1pb.Setting, computed b
 	}
 	if value := setting.GetValue().GetWorkspaceProfile(); value != nil {
 		settingVal := flattenWorkspaceProfileSetting(value)
+		if !computed && value.GetAccessTokenDuration() == nil { //nolint:staticcheck // Servers before 3.27.0 still use it.
+			// Newer servers never return this field. Keep the configured value,
+			// or every plan would try to set it again.
+			settingVal[0].(map[string]interface{})["access_token_duration_in_seconds"] = d.Get("workspace_profile.0.access_token_duration_in_seconds")
+		}
 		if err := d.Set("workspace_profile", settingVal); err != nil {
 			return diag.Errorf("cannot set workspace_profile: %s", err.Error())
 		}
@@ -671,9 +685,10 @@ func flattenWorkspaceProfileSetting(setting *v1pb.WorkspaceProfileSetting) []int
 	if v := setting.GetRefreshTokenDuration(); v != nil {
 		raw["refresh_token_duration_in_seconds"] = int(v.Seconds)
 	}
-	if v := setting.GetAccessTokenDuration(); v != nil {
+	if v := setting.GetAccessTokenDuration(); v != nil { //nolint:staticcheck // Servers before 3.27.0 still use it.
 		raw["access_token_duration_in_seconds"] = int(v.Seconds)
 	}
+	raw["task_run_log_retention_days"] = int(setting.TaskRunLogRetentionDays)
 	raw["inactive_session_timeout_in_seconds"] = int(setting.GetInactiveSessionTimeout().GetSeconds())
 
 	// Handle password_restriction field
