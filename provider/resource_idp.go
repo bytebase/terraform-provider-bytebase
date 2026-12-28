@@ -17,7 +17,7 @@ import (
 
 func resourceIdentityProvider() *schema.Resource {
 	return &schema.Resource{
-		Description:   "The identity provider resource.",
+		Description:   "The identity provider resource. Not available on Bytebase Cloud.",
 		ReadContext:   resourceIdentityProviderRead,
 		CreateContext: resourceIdentityProviderCreate,
 		UpdateContext: resourceIdentityProviderUpdate,

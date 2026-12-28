@@ -2,7 +2,8 @@
 
 Enable the workspace's AI SQL review switch and optionally manage custom
 natural-language review instructions. Use Bytebase 3.26.0 and provider 3.26.0,
-Terraform 1.11 or later, and the AI SQL review license feature. Applying this
+and Terraform 1.11 or later. Bytebase 3.26 also requires the AI SQL review
+license feature; 3.27.0 and later include it in every plan. Applying this
 configuration does not start a review.
 
 AI SQL review has its own consent switch because reviews send change statements
@@ -29,8 +30,7 @@ provider must be published first; for a local build, follow the
 By default, only `ai.sql_review_enabled = true` is managed. Other AI fields are
 omitted and preserved. Set `TF_VAR_sql_review_enabled=false` and apply to disable
 review. Removing the setting resource preserves the server configuration; it
-does not disable review. Enabling requires the license feature; disabling the
-review switch does not.
+does not disable review.
 
 ## Optional Instructions
 

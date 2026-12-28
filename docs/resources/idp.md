@@ -3,12 +3,12 @@
 page_title: "bytebase_idp Resource - terraform-provider-bytebase"
 subcategory: ""
 description: |-
-  The identity provider resource.
+  The identity provider resource. Not available on Bytebase Cloud.
 ---
 
 # bytebase_idp (Resource)
 
-The identity provider resource.
+The identity provider resource. Not available on Bytebase Cloud.
 
 
 
