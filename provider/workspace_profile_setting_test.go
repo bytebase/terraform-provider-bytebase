@@ -174,6 +174,62 @@ resource "bytebase_setting" "profile" {
 	})
 }
 
+// maskedProfileTestClient applies a sent announcement only when its mask is present.
+type maskedProfileTestClient struct {
+	settingTestClient
+}
+
+func (c *maskedProfileTestClient) UpsertSetting(ctx context.Context, setting *v1pb.Setting, masks []string) (*v1pb.Setting, error) {
+	if slices.Contains(masks, "value.workspace_profile.announcement") {
+		c.response.GetValue().GetWorkspaceProfile().Announcement = setting.GetValue().GetWorkspaceProfile().GetAnnouncement()
+	}
+	return c.settingTestClient.UpsertSetting(ctx, setting, masks)
+}
+
+// Each step also checks that the next plan is empty.
+func TestAccWorkspaceProfileSettingAnnouncement(t *testing.T) {
+	client := &maskedProfileTestClient{settingTestClient{response: workspaceProfileResponse(&v1pb.WorkspaceProfileSetting{
+		Announcement: &v1pb.Announcement{Text: "from console"},
+	})}}
+	p := NewProvider()
+	p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
+		return client, nil
+	}
+	step := func(block, want string) resource.TestStep {
+		return resource.TestStep{
+			Config: fmt.Sprintf(`
+resource "bytebase_setting" "profile" {
+  name = "settings/WORKSPACE_PROFILE"
+  workspace_profile {
+    %s
+  }
+}
+`, block),
+			Check: func(*terraform.State) error {
+				if got := client.response.GetValue().GetWorkspaceProfile().GetAnnouncement().GetText(); got != want {
+					return errors.Errorf("announcement = %q, want %q", got, want)
+				}
+				return nil
+			},
+		}
+	}
+	for _, steps := range [][]resource.TestStep{
+		{
+			step("", "from console"),
+			step(`announcement { text = "from terraform" }`, "from terraform"),
+			step("", "from terraform"),
+			step(`announcement { text = "" }`, ""),
+		},
+		// The SDK passes an empty block as nil only on create.
+		{step("announcement {}", "")},
+	} {
+		resource.Test(t, resource.TestCase{
+			Providers: map[string]*schema.Provider{"bytebase": p},
+			Steps:     steps,
+		})
+	}
+}
+
 func TestWorkspaceProfileSettingTaskRunLogRetention(t *testing.T) {
 	const mask = "value.workspace_profile.task_run_log_retention_days"
 	for _, days := range []int{30, 0} {

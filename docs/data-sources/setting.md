@@ -152,7 +152,7 @@ Read-Only:
 Optional:
 
 - `access_token_duration_in_seconds` (Number, Deprecated) The duration for access token in seconds. Bytebase 3.27.0 and later ignore it: access tokens always last 1 hour.
-- `announcement` (Block List, Max: 1) Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. (see [below for nested schema](#nestedblock--workspace_profile--announcement))
+- `announcement` (Block List, Max: 1) Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. Omit the block to keep the current announcement. (see [below for nested schema](#nestedblock--workspace_profile--announcement))
 - `database_change_mode` (String) The workspace database change mode, support EDITOR or PIPELINE. Default PIPELINE
 - `disallow_password_signin` (Boolean) Whether to disallow password signin (except workspace admins). Require ENTERPRISE subscription
 - `disallow_signup` (Boolean) Disallow self-service signup, users can only be invited by the owner. Require PRO subscription.

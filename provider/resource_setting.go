@@ -308,9 +308,9 @@ func convertToV1WorkspaceProfileSetting(d *schema.ResourceData) (*v1pb.Workspace
 		}
 		updateMasks = append(updateMasks, "value.workspace_profile.maximum_role_expiration")
 	}
-	if config := workspaceRawConfig.GetAttr("announcement"); !config.IsNull() {
+	if config := workspaceRawConfig.GetAttr("announcement"); !config.IsNull() && config.LengthInt() > 0 {
 		rawList := raw["announcement"].([]interface{})
-		if len(rawList) == 0 {
+		if rawList[0] == nil {
 			workspacePrfile.Announcement = &v1pb.Announcement{}
 		} else {
 			raw := rawList[0].(map[string]interface{})

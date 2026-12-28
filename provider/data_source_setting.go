@@ -218,9 +218,10 @@ func getWorkspaceProfileSetting(computed bool) *schema.Schema {
 				"announcement": {
 					Type:        schema.TypeList,
 					Optional:    true,
+					Computed:    true,
 					MinItems:    0,
 					MaxItems:    1,
-					Description: "Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription.",
+					Description: "Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. Omit the block to keep the current announcement.",
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
 							"text": {
@@ -654,27 +655,20 @@ func flattenWorkspaceProfileSetting(setting *v1pb.WorkspaceProfileSetting) []int
 	if v := setting.GetMaximumRoleExpiration(); v != nil {
 		raw["maximum_role_expiration_in_seconds"] = int(v.Seconds)
 	}
-	// Handle announcement field - need to be careful with empty announcements
 	if v := setting.GetAnnouncement(); v != nil {
-		// Check if this is truly an empty announcement (all fields at their zero/default values)
-		theme := v.GetTheme()
-		isEmpty := v.Text == "" && v.Link == "" && theme == nil
-		if !isEmpty {
-			announcement := map[string]any{
-				"text": v.Text,
-				"link": v.Link,
-			}
-			if theme != nil {
-				announcement["theme"] = []any{
-					map[string]any{
-						"background": protoColorToBlock(theme.GetBackground()),
-						"text":       protoColorToBlock(theme.GetText()),
-					},
-				}
-			}
-			raw["announcement"] = []any{announcement}
+		announcement := map[string]any{
+			"text": v.Text,
+			"link": v.Link,
 		}
-		// If announcement is empty, don't set it at all - let Terraform handle it as unset
+		if theme := v.GetTheme(); theme != nil {
+			announcement["theme"] = []any{
+				map[string]any{
+					"background": protoColorToBlock(theme.GetBackground()),
+					"text":       protoColorToBlock(theme.GetText()),
+				},
+			}
+		}
+		raw["announcement"] = []any{announcement}
 	}
 	raw["enable_audit_log_stdout"] = setting.EnableAuditLogStdout
 	raw["watermark"] = setting.Watermark
