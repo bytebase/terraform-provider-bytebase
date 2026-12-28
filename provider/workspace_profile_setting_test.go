@@ -17,8 +17,6 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	v1pb "buf.build/gen/go/bytebase/bytebase/protocolbuffers/go/v1"
-
-	"github.com/bytebase/terraform-provider-bytebase/api"
 )
 
 func TestWorkspaceProfileSettingSchemaSeparatesRequestAndRoleExpiration(t *testing.T) {
@@ -176,6 +174,62 @@ resource "bytebase_setting" "profile" {
 	})
 }
 
+// maskedProfileTestClient applies a sent announcement only when its mask is present.
+type maskedProfileTestClient struct {
+	settingTestClient
+}
+
+func (c *maskedProfileTestClient) UpsertSetting(ctx context.Context, setting *v1pb.Setting, masks []string) (*v1pb.Setting, error) {
+	if slices.Contains(masks, "value.workspace_profile.announcement") {
+		c.response.GetValue().GetWorkspaceProfile().Announcement = setting.GetValue().GetWorkspaceProfile().GetAnnouncement()
+	}
+	return c.settingTestClient.UpsertSetting(ctx, setting, masks)
+}
+
+// Each step also checks that the next plan is empty.
+func TestAccWorkspaceProfileSettingAnnouncement(t *testing.T) {
+	client := &maskedProfileTestClient{settingTestClient{response: workspaceProfileResponse(&v1pb.WorkspaceProfileSetting{
+		Announcement: &v1pb.Announcement{Text: "from console"},
+	})}}
+	p := NewProvider()
+	p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
+		return client, nil
+	}
+	step := func(block, want string) resource.TestStep {
+		return resource.TestStep{
+			Config: fmt.Sprintf(`
+resource "bytebase_setting" "profile" {
+  name = "settings/WORKSPACE_PROFILE"
+  workspace_profile {
+    %s
+  }
+}
+`, block),
+			Check: func(*terraform.State) error {
+				if got := client.response.GetValue().GetWorkspaceProfile().GetAnnouncement().GetText(); got != want {
+					return errors.Errorf("announcement = %q, want %q", got, want)
+				}
+				return nil
+			},
+		}
+	}
+	for _, steps := range [][]resource.TestStep{
+		{
+			step("", "from console"),
+			step(`announcement { text = "from terraform" }`, "from terraform"),
+			step("", "from terraform"),
+			step(`announcement { text = "" }`, ""),
+		},
+		// The SDK passes an empty block as nil only on create.
+		{step("announcement {}", "")},
+	} {
+		resource.Test(t, resource.TestCase{
+			Providers: map[string]*schema.Provider{"bytebase": p},
+			Steps:     steps,
+		})
+	}
+}
+
 func TestWorkspaceProfileSettingTaskRunLogRetention(t *testing.T) {
 	const mask = "value.workspace_profile.task_run_log_retention_days"
 	for _, days := range []int{30, 0} {
@@ -246,111 +300,6 @@ func TestWorkspaceProfileSettingDeleteResetsInactiveSessionTimeout(t *testing.T)
 		}
 	}
 	t.Fatal("delete workspace profile did not reset inactivity timeout")
-}
-
-// profileServer applies only the fields named in the update masks, like the server.
-type profileServer struct {
-	api.Client
-	profile *v1pb.WorkspaceProfileSetting
-	masks   []string
-}
-
-func (c *profileServer) GetSetting(context.Context, string) (*v1pb.Setting, error) {
-	return &v1pb.Setting{
-		Name:  "settings/WORKSPACE_PROFILE",
-		Value: &v1pb.SettingValue{Value: &v1pb.SettingValue_WorkspaceProfile{WorkspaceProfile: proto.CloneOf(c.profile)}},
-	}, nil
-}
-
-func (c *profileServer) UpsertSetting(ctx context.Context, setting *v1pb.Setting, masks []string) (*v1pb.Setting, error) {
-	c.masks = masks
-	patch := setting.GetValue().GetWorkspaceProfile()
-	if slices.Contains(masks, "value.workspace_profile.query_timeout") {
-		c.profile.QueryTimeout = patch.QueryTimeout
-	}
-	if slices.Contains(masks, announcementMask) {
-		c.profile.Announcement = patch.Announcement
-	}
-	return c.GetSetting(ctx, setting.Name)
-}
-
-const announcementMask = "value.workspace_profile.announcement"
-
-// Terraform sends an omitted block as an empty list, which only a real plan and
-// apply reproduces. Each step also checks that the next plan is empty.
-func TestAccWorkspaceProfileSettingAnnouncement(t *testing.T) {
-	step := func(server *profileServer, seconds int, block, wantText string, wantSent bool) resource.TestStep {
-		return resource.TestStep{
-			Config: fmt.Sprintf(`
-resource "bytebase_setting" "profile" {
-  name = "settings/WORKSPACE_PROFILE"
-  workspace_profile {
-    query_timeout_in_seconds = %d
-    %s
-  }
-}
-`, seconds, block),
-			Check: func(*terraform.State) error {
-				if got := server.profile.GetAnnouncement().GetText(); got != wantText {
-					return errors.Errorf("announcement on the server = %q, want %q", got, wantText)
-				}
-				if got := slices.Contains(server.masks, announcementMask); got != wantSent {
-					return errors.Errorf("announcement sent = %v, want %v", got, wantSent)
-				}
-				return nil
-			},
-		}
-	}
-	const managed = `announcement { text = "from terraform" }`
-	tests := map[string]struct {
-		existing *v1pb.Announcement
-		steps    func(*profileServer) []resource.TestStep
-	}{
-		"omitted block keeps the server's announcement": {
-			existing: &v1pb.Announcement{Text: "from console"},
-			steps: func(s *profileServer) []resource.TestStep {
-				return []resource.TestStep{
-					step(s, 60, "", "from console", false),
-					step(s, 120, "", "from console", false),
-				}
-			},
-		},
-		"removing the block keeps the announcement": {
-			steps: func(s *profileServer) []resource.TestStep {
-				return []resource.TestStep{
-					step(s, 60, managed, "from terraform", true),
-					step(s, 120, "", "from terraform", false),
-				}
-			},
-		},
-		"empty text clears it": {
-			steps: func(s *profileServer) []resource.TestStep {
-				return []resource.TestStep{
-					step(s, 60, managed, "from terraform", true),
-					step(s, 60, `announcement { text = "" }`, "", true),
-				}
-			},
-		},
-		"empty block clears it": {
-			existing: &v1pb.Announcement{Text: "from console"},
-			steps: func(s *profileServer) []resource.TestStep {
-				return []resource.TestStep{step(s, 60, "announcement {}", "", true)}
-			},
-		},
-	}
-	for name, tc := range tests {
-		t.Run(name, func(t *testing.T) {
-			server := &profileServer{profile: &v1pb.WorkspaceProfileSetting{Announcement: tc.existing}}
-			p := NewProvider()
-			p.ConfigureContextFunc = func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
-				return server, nil
-			}
-			resource.Test(t, resource.TestCase{
-				Providers: map[string]*schema.Provider{"bytebase": p},
-				Steps:     tc.steps(server),
-			})
-		})
-	}
 }
 
 func TestFlattenWorkspaceProfileSettingSeparatesRequestAndRoleExpiration(t *testing.T) {

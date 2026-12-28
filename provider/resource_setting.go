@@ -308,13 +308,12 @@ func convertToV1WorkspaceProfileSetting(d *schema.ResourceData) (*v1pb.Workspace
 		}
 		updateMasks = append(updateMasks, "value.workspace_profile.maximum_role_expiration")
 	}
-	// Terraform passes an omitted block as an empty list, not null.
 	if config := workspaceRawConfig.GetAttr("announcement"); !config.IsNull() && config.LengthInt() > 0 {
-		// The SDK returns nil for a block without any values.
-		raw, ok := raw["announcement"].([]interface{})[0].(map[string]interface{})
-		if !ok {
+		rawList := raw["announcement"].([]interface{})
+		if rawList[0] == nil {
 			workspacePrfile.Announcement = &v1pb.Announcement{}
 		} else {
+			raw := rawList[0].(map[string]interface{})
 			announcement := &v1pb.Announcement{
 				Text: raw["text"].(string),
 				Link: raw["link"].(string),

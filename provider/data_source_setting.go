@@ -221,7 +221,7 @@ func getWorkspaceProfileSetting(computed bool) *schema.Schema {
 					Computed:    true,
 					MinItems:    0,
 					MaxItems:    1,
-					Description: "Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. Omit the block to leave the announcement unmanaged. To clear it, keep the block and set text to an empty string.",
+					Description: "Custom announcement. Will show as a banner in the Bytebase UI. Require ENTERPRISE subscription. Omit the block to keep the current announcement.",
 					Elem: &schema.Resource{
 						Schema: map[string]*schema.Schema{
 							"text": {
@@ -655,8 +655,6 @@ func flattenWorkspaceProfileSetting(setting *v1pb.WorkspaceProfileSetting) []int
 	if v := setting.GetMaximumRoleExpiration(); v != nil {
 		raw["maximum_role_expiration_in_seconds"] = int(v.Seconds)
 	}
-	// A cleared announcement stays in the state as an empty block, so a config
-	// that clears it has no further changes to plan.
 	if v := setting.GetAnnouncement(); v != nil {
 		announcement := map[string]any{
 			"text": v.Text,
