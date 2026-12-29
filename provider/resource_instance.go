@@ -19,6 +19,8 @@ import (
 	"github.com/bytebase/terraform-provider-bytebase/provider/internal"
 )
 
+const instanceActivationDeprecated = "Remove this field. Every registered instance gets the features of the plan, and the value is ignored."
+
 func resourceInstance() *schema.Resource {
 	return &schema.Resource{
 		Description:          "The instance resource.",
@@ -64,7 +66,13 @@ func resourceInstance() *schema.Resource {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Computed:    true,
-				Description: "Whether assign license for this instance or not.",
+				Deprecated:  instanceActivationDeprecated,
+				Description: "Ignored. Every registered instance gets the features of the plan.",
+				// The server does not return the value, so the state may hold any
+				// earlier one. A new instance still plans the configured value.
+				DiffSuppressFunc: func(_, _, _ string, d *schema.ResourceData) bool {
+					return d.Id() != ""
+				},
 			},
 			"state": {
 				Type:        schema.TypeString,
@@ -848,7 +856,6 @@ func resourceInstanceCreate(ctx context.Context, d *schema.ResourceData, m inter
 		Title:         d.Get("title").(string),
 		ExternalLink:  d.Get("external_link").(string),
 		DataSources:   dataSourceList,
-		Activation:    d.Get("activation").(bool),
 		State:         v1pb.State_ACTIVE,
 		Engine:        v1pb.Engine(v1pb.Engine_value[d.Get("engine").(string)]),
 		SyncDatabases: getSyncDatabases(d),
@@ -907,9 +914,6 @@ func resourceInstanceCreate(ctx context.Context, d *schema.ResourceData, m inter
 		}
 		if instance.Environment != existedInstance.Environment {
 			updateMasks = append(updateMasks, "environment")
-		}
-		if config := rawConfig.GetAttr("activation"); !config.IsNull() && instance.Activation != existedInstance.Activation {
-			updateMasks = append(updateMasks, "activation")
 		}
 		if config := rawConfig.GetAttr("sync_interval"); !config.IsNull() && instance.SyncInterval.GetSeconds() != existedInstance.GetSyncInterval().GetSeconds() {
 			updateMasks = append(updateMasks, "sync_interval")
@@ -1063,9 +1067,6 @@ func resourceInstanceUpdate(ctx context.Context, d *schema.ResourceData, m inter
 	if d.HasChange("environment") {
 		paths = append(paths, "environment")
 	}
-	if d.HasChange("activation") {
-		paths = append(paths, "activation")
-	}
 	if d.HasChange("data_sources") {
 		paths = append(paths, "data_sources")
 	}
@@ -1085,7 +1086,6 @@ func resourceInstanceUpdate(ctx context.Context, d *schema.ResourceData, m inter
 			Title:        d.Get("title").(string),
 			ExternalLink: d.Get("external_link").(string),
 			Environment:  &environment,
-			Activation:   d.Get("activation").(bool),
 			DataSources:  dataSourceList,
 			State:        v1pb.State_ACTIVE,
 			SyncInterval: &durationpb.Duration{
@@ -1146,9 +1146,6 @@ func setInstanceMessage(
 	}
 	if err := d.Set("environment", instance.Environment); err != nil {
 		return diag.Errorf("cannot set environment for instance: %s", err.Error())
-	}
-	if err := d.Set("activation", instance.Activation); err != nil {
-		return diag.Errorf("cannot set activation for instance: %s", err.Error())
 	}
 	if err := d.Set("state", instance.State.String()); err != nil {
 		return diag.Errorf("cannot set state for instance: %s", err.Error())

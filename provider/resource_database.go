@@ -228,7 +228,8 @@ func getDatabaseInstanceResourceSchema() *schema.Schema {
 				"activation": {
 					Type:        schema.TypeBool,
 					Computed:    true,
-					Description: "Whether the instance is activated.",
+					Deprecated:  instanceActivationReadDeprecated,
+					Description: "Always true. Every registered instance gets the features of the plan.",
 				},
 				"environment": {
 					Type:        schema.TypeString,
@@ -401,7 +402,7 @@ func flattenDatabaseInstanceResource(instance *v1pb.InstanceResource) []interfac
 		"title":          instance.Title,
 		"engine":         instance.Engine.String(),
 		"engine_version": instance.EngineVersion,
-		"activation":     instance.Activation,
+		"activation":     true,
 	}
 	if instance.Environment != nil {
 		raw["environment"] = *instance.Environment

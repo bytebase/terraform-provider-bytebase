@@ -112,7 +112,8 @@ func dataSourceInstanceList() *schema.Resource {
 						"activation": {
 							Type:        schema.TypeBool,
 							Computed:    true,
-							Description: "Whether assign license for this instance or not.",
+							Deprecated:  instanceActivationReadDeprecated,
+							Description: "Always true. Every registered instance gets the features of the plan.",
 						},
 						"state": {
 							Type:        schema.TypeString,
@@ -208,7 +209,7 @@ func dataSourceInstanceListRead(ctx context.Context, d *schema.ResourceData, m i
 		ins["resource_id"] = instanceID
 		ins["title"] = instance.Title
 		ins["name"] = instance.Name
-		ins["activation"] = instance.Activation
+		ins["activation"] = true
 		ins["state"] = instance.State.String()
 		ins["engine"] = instance.Engine.String()
 		ins["engine_version"] = instance.EngineVersion

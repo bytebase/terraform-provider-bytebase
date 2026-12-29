@@ -11,6 +11,8 @@ import (
 	"github.com/bytebase/terraform-provider-bytebase/provider/internal"
 )
 
+const instanceActivationReadDeprecated = "Stop reading this field. Every registered instance gets the features of the plan, so it is always true."
+
 func dataSourceInstance() *schema.Resource {
 	return &schema.Resource{
 		Description:        "The instance data source.",
@@ -48,7 +50,8 @@ func dataSourceInstance() *schema.Resource {
 			"activation": {
 				Type:        schema.TypeBool,
 				Computed:    true,
-				Description: "Whether assign license for this instance or not.",
+				Deprecated:  instanceActivationReadDeprecated,
+				Description: "Always true. Every registered instance gets the features of the plan.",
 			},
 			"state": {
 				Type:        schema.TypeString,
@@ -568,6 +571,9 @@ func dataSourceInstanceRead(ctx context.Context, d *schema.ResourceData, m inter
 	}
 
 	d.SetId(ins.Name)
+	if err := d.Set("activation", true); err != nil {
+		return diag.Errorf("cannot set activation for instance: %s", err.Error())
+	}
 
 	return setInstanceMessage(ctx, c, d, ins)
 }

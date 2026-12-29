@@ -10,7 +10,6 @@ resource "bytebase_instance" "test" {
   environment = bytebase_setting.environments.environment_setting[0].environment[0].name
   title       = "test instance"
   engine      = "MYSQL"
-  activation  = true
 
   labels = {
     environment = "test"
@@ -66,7 +65,6 @@ resource "bytebase_instance" "prod" {
   environment = bytebase_setting.environments.environment_setting[0].environment[1].name
   title       = "prod instance"
   engine      = "POSTGRES"
-  activation  = true
 
   # Require instance license
   sync_interval = 60 * 60 * 2 # 2 hour
@@ -90,7 +88,6 @@ resource "bytebase_instance" "prod" {
 #   environment    = "environments/test"
 #   title          = "Instance with AWS"
 #   engine         = "POSTGRES"
-#   activation     = true # activation is required to be true to enable the external_secret feature
 
 #   data_sources {
 #     id       = "admin data source"
