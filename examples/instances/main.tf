@@ -29,7 +29,6 @@ resource "bytebase_instance" "mysql_password" {
   environment = "environments/test"
   title       = "MySQL with Password Auth"
   engine      = "MYSQL"
-  activation  = true
 
   labels = {
     environment = "test"
@@ -56,7 +55,6 @@ resource "bytebase_instance" "mysql_ssl" {
   environment = "environments/test"
   title       = "MySQL with SSL"
   engine      = "MYSQL"
-  activation  = true
 
   data_sources {
     id                     = "admin"
@@ -90,7 +88,6 @@ resource "bytebase_instance" "mysql_ssl_path" {
   environment = "environments/test"
   title       = "MySQL with SSL (path-based)"
   engine      = "MYSQL"
-  activation  = true
 
   data_sources {
     id                     = "admin"
@@ -140,7 +137,6 @@ resource "bytebase_instance" "mysql_ssh_tunnel" {
   environment = "environments/test"
   title       = "MySQL via SSH Tunnel"
   engine      = "MYSQL"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -170,7 +166,6 @@ resource "bytebase_instance" "postgres_vault" {
   environment = "environments/test"
   title       = "PostgreSQL with Vault"
   engine      = "POSTGRES"
-  activation  = true # Required for external_secret
 
   data_sources {
     id                  = "admin"
@@ -210,7 +205,6 @@ resource "bytebase_instance" "postgres_aws_secrets" {
   environment = "environments/test"
   title       = "PostgreSQL with AWS Secrets Manager"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -236,7 +230,6 @@ resource "bytebase_instance" "postgres_gcp_secrets" {
   environment = "environments/test"
   title       = "PostgreSQL with GCP Secret Manager"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -263,7 +256,6 @@ resource "bytebase_instance" "postgres_aws_iam" {
   environment = "environments/test"
   title       = "PostgreSQL with AWS IAM Auth"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -295,7 +287,6 @@ resource "bytebase_instance" "elasticsearch_aws_iam" {
   environment = "environments/test"
   title       = "Elasticsearch with AWS IAM"
   engine      = "ELASTICSEARCH"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -318,7 +309,6 @@ resource "bytebase_instance" "mssql_azure_iam" {
   environment = "environments/test"
   title       = "SQL Server with Azure IAM"
   engine      = "MSSQL"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -345,7 +335,6 @@ resource "bytebase_instance" "cosmosdb" {
   environment = "environments/test"
   title       = "CosmosDB Instance"
   engine      = "COSMOSDB"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -370,7 +359,6 @@ resource "bytebase_instance" "cloudsql_gcp_iam" {
   environment = "environments/test"
   title       = "Cloud SQL with GCP IAM"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -397,7 +385,6 @@ resource "bytebase_instance" "spanner" {
   environment = "environments/test"
   title       = "Cloud Spanner Instance"
   engine      = "SPANNER"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -421,7 +408,6 @@ resource "bytebase_instance" "bigquery" {
   environment = "environments/test"
   title       = "BigQuery Instance"
   engine      = "BIGQUERY"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -444,7 +430,6 @@ resource "bytebase_instance" "mongodb" {
   environment = "environments/test"
   title       = "MongoDB Instance"
   engine      = "MONGODB"
-  activation  = true
 
   data_sources {
     id                      = "admin"
@@ -477,7 +462,6 @@ resource "bytebase_instance" "mongodb_srv" {
   environment = "environments/test"
   title       = "MongoDB Atlas"
   engine      = "MONGODB"
-  activation  = true
 
   data_sources {
     id                      = "admin"
@@ -499,7 +483,6 @@ resource "bytebase_instance" "oracle_sid" {
   environment = "environments/test"
   title       = "Oracle with SID"
   engine      = "ORACLE"
-  activation  = true
 
   data_sources {
     id       = "admin"
@@ -517,7 +500,6 @@ resource "bytebase_instance" "oracle_service" {
   environment = "environments/test"
   title       = "Oracle with Service Name"
   engine      = "ORACLE"
-  activation  = true
 
   data_sources {
     id           = "admin"
@@ -539,7 +521,6 @@ resource "bytebase_instance" "redis_standalone" {
   environment = "environments/test"
   title       = "Redis Standalone"
   engine      = "REDIS"
-  activation  = true
 
   data_sources {
     id         = "admin"
@@ -556,7 +537,6 @@ resource "bytebase_instance" "redis_sentinel" {
   environment = "environments/test"
   title       = "Redis Sentinel"
   engine      = "REDIS"
-  activation  = true
 
   data_sources {
     id         = "admin"
@@ -576,7 +556,6 @@ resource "bytebase_instance" "redis_cluster" {
   environment = "environments/test"
   title       = "Redis Cluster"
   engine      = "REDIS"
-  activation  = true
 
   data_sources {
     id         = "admin"
@@ -597,7 +576,6 @@ resource "bytebase_instance" "databricks" {
   environment = "environments/test"
   title       = "Databricks Instance"
   engine      = "DATABRICKS"
-  activation  = true
 
   data_sources {
     id           = "admin"
@@ -618,7 +596,6 @@ resource "bytebase_instance" "cockroachdb" {
   environment = "environments/test"
   title       = "CockroachDB Cloud"
   engine      = "COCKROACHDB"
-  activation  = true
 
   data_sources {
     id       = "admin"
@@ -641,7 +618,6 @@ resource "bytebase_instance" "hive_kerberos" {
   environment = "environments/test"
   title       = "Hive with Kerberos"
   engine      = "HIVE"
-  activation  = true
 
   data_sources {
     id       = "admin"
@@ -672,7 +648,6 @@ resource "bytebase_instance" "postgres_extra_params" {
   environment = "environments/test"
   title       = "PostgreSQL with Extra Params"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id       = "admin"
@@ -699,7 +674,6 @@ resource "bytebase_instance" "dynamodb" {
   environment = "environments/test"
   title       = "DynamoDB Instance"
   engine      = "DYNAMODB"
-  activation  = true
 
   data_sources {
     id   = "admin"
@@ -715,7 +689,6 @@ resource "bytebase_instance" "trino" {
   environment = "environments/test"
   title       = "Trino Instance"
   engine      = "TRINO"
-  activation  = true
 
   data_sources {
     id       = "admin"
@@ -735,7 +708,6 @@ resource "bytebase_instance" "cassandra" {
   environment = "environments/test"
   title       = "Cassandra Instance"
   engine      = "CASSANDRA"
-  activation  = true
 
   data_sources {
     id       = "admin"

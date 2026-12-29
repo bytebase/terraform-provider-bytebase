@@ -24,7 +24,7 @@ The instance resource.
 
 ### Optional
 
-- `activation` (Boolean) Whether assign license for this instance or not.
+- `activation` (Boolean, Deprecated) Ignored. Every registered instance gets the features of the plan.
 - `environment` (String) The environment full name for the instance in environments/{environment id} format.
 - `external_link` (String) The external console URL managing this instance (e.g. AWS RDS console, your in-house DB instance console)
 - `labels` (Map of String) Labels are key-value pairs that can be attached to the instance.

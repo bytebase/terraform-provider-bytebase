@@ -54,7 +54,6 @@ resource "bytebase_instance" "mysql" {
   environment = "environments/test"
   title       = "MySQL Instance"
   engine      = "MYSQL"
-  activation  = true
 
   labels = {
     environment = "test"
@@ -80,7 +79,6 @@ resource "bytebase_instance" "postgres_aws" {
   environment = "environments/test"
   title       = "PostgreSQL with AWS IAM"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id                  = "admin"
@@ -106,7 +104,6 @@ resource "bytebase_instance" "mongodb" {
   environment = "environments/test"
   title       = "MongoDB Replica Set"
   engine      = "MONGODB"
-  activation  = true
 
   data_sources {
     id                      = "admin"
@@ -133,7 +130,6 @@ resource "bytebase_instance" "mysql_ssh" {
   environment = "environments/test"
   title       = "MySQL via SSH"
   engine      = "MYSQL"
-  activation  = true
 
   data_sources {
     id                  = "admin"

@@ -5,7 +5,6 @@ resource "bytebase_instance" "test" {
   environment = "environments/test"
   title       = "Test Sample Instance"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id       = "admin data source test-sample-instance"
@@ -24,7 +23,6 @@ resource "bytebase_instance" "prod" {
   environment = "environments/prod"
   title       = "Prod Sample Instance"
   engine      = "POSTGRES"
-  activation  = true
 
   data_sources {
     id       = "admin data source prod-sample-instance"
